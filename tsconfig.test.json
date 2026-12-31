@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
+    "lib": ["ES2023", "DOM"],
+    "types": ["bun-types/test", "node", "./.cloudflare/types/index.d.ts"]
+  },
+  "include": ["src/**/*.test.ts", "scripts/**/*.test.ts", "test", "src/shared", "src/worker", "src/client/analytics", "src/client/lib"]
+}

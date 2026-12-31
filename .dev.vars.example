@@ -1,0 +1,14 @@
+# Copy to .dev.vars for local development (never commit .dev.vars).
+
+# Secret used to HMAC the anonymous browser id before storing likes.
+# Production: `pnpm cf workers secrets update LISTENER_SECRET --worker ship-fm` with a long random value
+# (e.g. `openssl rand -hex 32`). Changing it later "forgets" who liked what.
+LISTENER_SECRET="dev-only-change-me-0123456789abcdef"
+
+# Lets you open /admin on localhost without Cloudflare Access.
+# Only honoured for requests to localhost / 127.0.0.1.
+ADMIN_DEV_BYPASS="1"
+
+# Optional fallback when Cloudflare Access is not configured yet:
+# /admin asks for this token and sends it as a Bearer header.
+# ADMIN_TOKEN="a-long-random-token"

@@ -1,0 +1,4 @@
+{
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
+  "categories": { "correctness": "warn" }
+}

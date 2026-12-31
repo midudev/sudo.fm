@@ -1,20 +1,52 @@
 {
   "name": "ship-fm",
+  "private": true,
   "type": "module",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "engines": {
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview",
-    "astro": "astro"
+    "dev": "node scripts/dev-setup.ts && vite",
+    "build": "vite build",
+    "preview": "vite build && vite preview",
+    "deploy": "node scripts/d1-migrate.ts && cf deploy",
+    "test": "bun test",
+    "test:watch": "bun test --watch",
+    "typecheck": "bun check -b --no-script",
+    "lint": "bun lint --no-script --max-warnings=0 src scripts vite",
+    "check": "bun run typecheck && bun run lint && bun run test && bun run build",
+    "cf-typegen": "cf workers types",
+    "db:migrate:local": "node scripts/d1-migrate.ts --local",
+    "db:migrate:remote": "node scripts/d1-migrate.ts",
+    "add-track": "node scripts/tracks.ts add",
+    "approve-track": "node scripts/tracks.ts approve",
+    "tracks": "node scripts/tracks.ts",
+    "suno": "node scripts/suno.ts",
+    "suno:batch": "node scripts/suno.ts batch",
+    "suno:import": "node scripts/suno.ts import"
   },
   "dependencies": {
-    "astro": "^7.3.6"
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
   },
-  "allowScripts": {
-    "esbuild": true
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.1",
+    "@types/node": "^26.6.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "cf": "^1.4.0",
+    "music-metadata": "^12.0.0",
+    "vite": "8.4.3",
+    "wrangler": "^4.147.0",
+    "bun-types": "1.5.0"
+  },
+  "trustedDependencies": ["esbuild", "workerd"],
+  "overrides": {
+    "sharp@>=0.35.0 <0.35.5": "0.35.6",
+    "undici@>=7 <7.30.1": "7.30.5",
+    "ws@>=8 <8.23.0": "8.23.3",
+    "semver@>=7 <7.8.6": "7.8.6"
   }
 }

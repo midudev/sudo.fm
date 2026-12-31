@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ship-fm",
+  "main": "./src/worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  "observability": { "enabled": true },
+
+  // SPA + MP3s are Workers Static Assets. Only /api/* runs the Worker.
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Aggregates, likes. Create it with `bunx wrangler d1 create ship-fm` and
+  // paste the database_id here (see README → "Crear D1").
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ship-fm",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Detailed listening events. The dataset is created on first write.
+  "analytics_engine_datasets": [
+    {
+      "binding": "ANALYTICS",
+      "dataset": "ship_fm_events"
+    }
+  ],
+
+  // Non-secret settings. Secrets (LISTENER_SECRET, ADMIN_TOKEN) go through
+  // `wrangler secret put` in production and `.dev.vars` locally.
+  "vars": {
+    // Cloudflare Access team domain, e.g. "my-team.cloudflareaccess.com".
+    "ACCESS_TEAM_DOMAIN": "",
+    // Application Audience (AUD) tag of the Access application that protects /admin.
+    "ACCESS_AUD": ""
+  }
+}
