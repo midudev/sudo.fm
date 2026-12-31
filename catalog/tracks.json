@@ -1,0 +1,48 @@
+[
+  {
+    "id": "example-night-shift",
+    "title": "Night Shift",
+    "file": "example-night-shift.00000000.mp3",
+    "duration": 184,
+    "createdAt": "2026-10-07T00:00:00.000Z",
+    "genres": ["lofi", "jazz-hop", "rhodes"],
+    "moods": ["late-night", "calm"],
+    "bpm": 78,
+    "source": "suno",
+    "preset": "midnight-rhodes",
+    "prompt": "Instrumental lo-fi jazz hip-hop for deep focus, warm Rhodes, mellow upright bass, dusty boom bap drums, subtle vinyl texture, 78 BPM, relaxing repetitive groove, no vocals, no spoken words, no dramatic drops, background music for coding and working.",
+    "rightsStatus": "pending",
+    "rightsNotes": "Example entry: there is no audio for it. Delete it once you add real tracks.",
+    "active": false
+  },
+  {
+    "id": "example-rain-on-the-terminal",
+    "title": "Rain on the Terminal",
+    "file": "example-rain-on-the-terminal.00000000.mp3",
+    "duration": 201,
+    "createdAt": "2026-10-07T00:00:00.000Z",
+    "genres": ["lofi", "piano"],
+    "moods": ["rainy", "nostalgic"],
+    "bpm": 72,
+    "source": "suno",
+    "preset": "rainy-terminal",
+    "rightsStatus": "pending",
+    "rightsNotes": "Example entry: there is no audio for it. Delete it once you add real tracks.",
+    "active": false
+  },
+  {
+    "id": "example-cold-coffee-boom-bap",
+    "title": "Cold Coffee Boom Bap",
+    "file": "example-cold-coffee-boom-bap.00000000.mp3",
+    "duration": 176,
+    "createdAt": "2026-10-07T00:00:00.000Z",
+    "genres": ["boom-bap", "hip-hop", "jazz"],
+    "moods": ["warm", "focus"],
+    "bpm": 86,
+    "source": "suno",
+    "preset": "dusty-boom-bap",
+    "rightsStatus": "pending",
+    "rightsNotes": "Example entry: there is no audio for it. Delete it once you add real tracks.",
+    "active": false
+  }
+]
