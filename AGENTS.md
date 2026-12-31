@@ -1,22 +1,33 @@
+## Project
+
+ship.fm: instrumental focus radio. React + Vite SPA and a Cloudflare Worker (`@cloudflare/vite-plugin`), D1, Workers Analytics Engine, Vitest. See README.md for architecture and SUNO_WORKFLOW.md for adding tracks.
+
 ## Development
 
-When starting the dev server, use background mode:
+Start the dev server in the background (it applies local D1 migrations first):
 
 ```
-astro dev --background
+bun run dev
 ```
 
-Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
+- Radio: http://localhost:5173, admin: http://localhost:5173/admin (open on localhost via `ADMIN_DEV_BYPASS` in `.dev.vars`).
+- Before finishing a change run `bun run check` (typecheck + lint + test + build).
+- Deploy with `bun run deploy`.
+
+## Conventions
+
+- Pure logic lives in `src/shared/` (ranking, events, tags, report) and is unit tested. The Worker (`src/worker/`) and client only wire it up.
+- Ranking knobs live in `DEFAULT_RANKING_CONFIG` (`src/shared/ranking.ts`). Event semantics live in `src/shared/events.ts`.
+- The `<audio>` element lives outside React (`src/client/player/radio.ts`). Never create audio inside components.
+- Player state and analytics state stay separate: analytics only listens to radio events.
+- Only `rightsStatus === "approved" && active === true` tracks may reach clients or the build output.
+- Catalog edits go through `scripts/tracks.ts` (`bun run add-track`, `bun run approve-track`, `bun run tracks`) or the Suno batch mode in `scripts/suno.ts` (`bun run suno:batch`, `bun run suno:import`). Suno presets live in `src/shared/suno.ts` and must match SUNO_WORKFLOW.md.
+- Never automate suno.com (scraping, cookies, unofficial APIs): it breaks Suno's terms. Generation stays manual until there is official API access.
+- Scripts run with plain Node type stripping: use erasable TypeScript only and `.ts` import extensions.
+- Named exports, strict TypeScript, no component libraries.
 
 ## Documentation
 
-Full documentation: https://docs.astro.build
-
-Consult these guides before working on related tasks:
-
-- [Adding pages, dynamic routes, or middleware](https://docs.astro.build/en/guides/routing/)
-- [Working with Astro components](https://docs.astro.build/en/basics/astro-components/)
-- [Using React, Vue, Svelte, or other framework components](https://docs.astro.build/en/guides/framework-components/)
-- [Adding or managing content](https://docs.astro.build/en/guides/content-collections/)
-- [Adding styles or using Tailwind](https://docs.astro.build/en/guides/styling/)
-- [Supporting multiple languages](https://docs.astro.build/en/guides/internationalization/)
+- Cloudflare Workers + Vite: https://developers.cloudflare.com/workers/vite-plugin/
+- D1: https://developers.cloudflare.com/d1/
+- Analytics Engine: https://developers.cloudflare.com/analytics/analytics-engine/
