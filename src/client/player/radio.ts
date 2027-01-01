@@ -73,6 +73,17 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 /** Signs that somebody is about to press play. Until then, a visit downloads no music. */
 const INTENT_EVENTS = ['pointermove', 'pointerdown', 'keydown'] as const
 
+/** Music lives in another host: with the connection already open, the first play does not wait for the handshake. */
+const preconnect = (src: string) => {
+  const { origin } = new URL(src, window.location.href)
+  if (origin === window.location.origin) return
+  const link = document.createElement('link')
+  link.rel = 'preconnect'
+  link.crossOrigin = 'anonymous'
+  link.href = origin
+  document.head.appendChild(link)
+}
+
 export const supportsVolumeControl = (): boolean => {
   // iOS ignores element volume: there we only offer mute.
   const probe = new Audio()
@@ -465,6 +476,8 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     }
     if (shared && !sharedTrack) notify('Esa pista no está disponible. Sintonizando otra.', 6000)
     state.set({ ready: true })
+    const track = current()
+    if (track) preconnect(track.src)
     for (const type of INTENT_EVENTS) window.addEventListener(type, decks.warm, { once: true, passive: true })
   }
 
