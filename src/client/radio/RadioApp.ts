@@ -112,6 +112,14 @@ export const mountRadioApp = (
   }
   scope.add(start.dispose)
 
+  const brand = stageEl.querySelector<HTMLElement>('.brand')!
+  stage.setSign('logo', brand, brand.textContent)
+
+  // The whole screen plays, so the light follows the pointer all over it. A finger only says where it starts.
+  scope.on(start.element, 'pointermove', stage.point)
+  scope.on(start.element, 'pointerdown', stage.point)
+  scope.on(start.element, 'pointerleave', () => stage.point(null))
+
   // The links to the other languages of the start screen.
   scope.on(root, 'click', ({ target }) => {
     const chosen = target instanceof Element ? parseLang(target.closest('a')?.hreflang) : null
@@ -125,11 +133,13 @@ export const mountRadioApp = (
     (s) => s.count,
     (count) => {
       const visible = count !== null && count > 0
-      onlineEl.toggleAttribute('data-visible', visible)
+      const text = visible ? formatOnlineCount(count, lang) : null
+      // The scene draws it. The dot is its lamp.
+      stage.setSign('online', onlineEl, text && `• ${text}`)
       if (visible) {
         onlineEl.removeAttribute('aria-hidden')
         onlineEl.setAttribute('aria-label', spokenOnlineCount(count, lang))
-        onlineEl.textContent = formatOnlineCount(count, lang)
+        onlineEl.textContent = text
       } else {
         onlineEl.setAttribute('aria-hidden', 'true')
         onlineEl.removeAttribute('aria-label')
@@ -148,6 +158,7 @@ export const mountRadioApp = (
 
   const quiet = createQuiet((isQuiet) => {
     viewport.toggleAttribute('data-quiet', isQuiet)
+    stage.setQuiet(isQuiet)
   })
   scope.add(quiet.dispose)
 

@@ -34,6 +34,7 @@ uniform vec2 u_texRes;    // Source pixel-art resolution (240 x 135)
 uniform float u_time;     // Seconds (0 when reduced motion)
 uniform float u_grain;    // Extra analog grain (boosted subtly with vinyl)
 uniform float u_motion;   // 1.0 normal, 0.0 reduced motion
+uniform vec4 u_focus[2];  // Centers and radii of the spots where the guns converge (the captions)
 
 // Signed distance to a rounded rectangle centered at origin
 float sdRoundedBox(vec2 p, vec2 b, float r) {
@@ -41,7 +42,7 @@ float sdRoundedBox(vec2 p, vec2 b, float r) {
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
 
-// Barrel distortion evoking a curved glass CRT cathode-ray tube
+// Barrel distortion evoking a curved glass CRT cathode-ray tube (locate does the same for the pointer)
 vec2 curveUV(vec2 uv) {
   vec2 c = uv * 2.0 - 1.0;
   // Slightly gentler curvature on portrait mobile so HUD stays spacious
@@ -100,6 +101,11 @@ vec3 sampleBloom(vec2 uv) {
   return sum * smoothstep(0.26, 0.85, luma);
 }
 
+// 0 inside a spot where the guns converge, 1 away from it
+float outsideSpot(vec2 uv, vec4 spot) {
+  return smoothstep(0.7, 1.2, length((uv - spot.xy) / spot.zw));
+}
+
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -134,6 +140,8 @@ void main() {
   vec2 rad = centered;
   float r2 = dot(rad, rad);
   vec2 chromaOff = rad * (0.0009 + 0.0024 * r2);
+  // Strokes of one pixel would split into three colors, so the captions keep just a hint.
+  chromaOff *= mix(0.1, 1.0, min(outsideSpot(cuv, u_focus[0]), outsideSpot(cuv, u_focus[1])));
 
   float r = sampleCRT(tuv + chromaOff).r;
   float g = sampleCRT(tuv).g;
@@ -213,6 +221,10 @@ export interface CrtRenderer {
     reducedMotion: boolean,
   ) => void
   resize: (cssWidth: number, cssHeight: number) => void
+  /** Keeps the colors together around this point, with these radii. All from 0 to 1. There are two of these spots. */
+  focus: (spot: 0 | 1, x: number, y: number, radiusX: number, radiusY: number) => void
+  /** Which point of the picture is seen through this point of the glass, both from 0 to 1. */
+  locate: (x: number, y: number) => { x: number; y: number }
   dispose: () => void
 }
 
@@ -255,6 +267,7 @@ export const createCrtRenderer = (canvas: HTMLCanvasElement): CrtRenderer | null
   const timeLoc = gl.getUniformLocation(program, 'u_time')
   const grainLoc = gl.getUniformLocation(program, 'u_grain')
   const motionLoc = gl.getUniformLocation(program, 'u_motion')
+  const focusLoc = gl.getUniformLocation(program, 'u_focus')
 
   const texture = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D, texture)
@@ -268,6 +281,9 @@ export const createCrtRenderer = (canvas: HTMLCanvasElement): CrtRenderer | null
   gl.enableVertexAttribArray(posLoc)
   gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0)
   gl.uniform1i(texLoc, 0)
+  // Nowhere, until there are captions.
+  const spots = new Float32Array([-9, -9, 1, 1, -9, -9, 1, 1])
+  gl.uniform4fv(focusLoc, spots)
 
   let width = 1
   let height = 1
@@ -313,11 +329,27 @@ export const createCrtRenderer = (canvas: HTMLCanvasElement): CrtRenderer | null
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
+  const focus = (spot: 0 | 1, x: number, y: number, radiusX: number, radiusY: number) => {
+    spots.set([x, 1 - y, radiusX, radiusY], spot * 4)
+    gl.uniform4fv(focusLoc, spots)
+  }
+
+  /** The same as `curveUV` in the shader: change both. */
+  const locate = (x: number, y: number) => {
+    const portrait = height >= width
+    const cx = x * 2 - 1
+    const cy = y * 2 - 1
+    const zoom = portrait ? 1.022 : 1.032
+    const bentX = cx * (1 + (cy / (portrait ? 7 : 5.4)) ** 2) * zoom
+    const bentY = cy * (1 + (cx / (portrait ? 5.8 : 4.1)) ** 2) * zoom
+    return { x: bentX * 0.5 + 0.5, y: bentY * 0.5 + 0.5 }
+  }
+
   const dispose = () => {
     gl.deleteTexture(texture)
     gl.deleteBuffer(buffer)
     gl.deleteProgram(program)
   }
 
-  return { render, resize, dispose }
+  return { render, resize, focus, locate, dispose }
 }

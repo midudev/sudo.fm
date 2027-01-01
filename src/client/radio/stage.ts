@@ -10,11 +10,15 @@
  * hidden and stays still with reduced motion. `crt` sends the same frame
  * through a WebGL shader.
  *
+ * Until the music starts the place is in the dark (see light.ts).
+ *
  * A new scene is laid over the old one and both stay alive while they blend.
  */
 import { getScene, type SceneId } from '../../shared/scenes.ts'
 import { lang } from '../lib/lang.ts'
+import { CAPTION_HEIGHT, createCaption, paintCaption, type Caption } from './captions.ts'
 import { createCrtRenderer, type CrtRenderer } from './crtRenderer.ts'
+import { createLight } from './light.ts'
 import { getSceneFactory, loadScene } from './scenes/index.ts'
 import { clamp, createPixels, crossfade, type Pixels, type Scene, type SceneFactory, type Weather } from './scenes/pixels.ts'
 
@@ -25,6 +29,17 @@ interface Layer {
   /** When it started to fade in. */
   since: number
   weather: Weather
+}
+
+type SignId = 'logo' | 'online'
+
+/** A caption in the picture, behind the element of the page that says the same. */
+interface Sign {
+  element: HTMLElement
+  text: string
+  caption: Caption
+  level: number
+  shown: boolean
 }
 
 export interface StageWeather extends Weather {
@@ -45,6 +60,12 @@ export interface Stage {
   setCrt: (crt: boolean) => void
   /** The place sleeps until the music starts, and then the lights come on. */
   setWaiting: (waiting: boolean) => void
+  /** The sleeping place lights up around the pointer. `null` when it leaves. */
+  point: (at: { clientX: number; clientY: number } | null) => void
+  /** Draws `text` in the picture, right behind this element of the page. Without text it fades out. */
+  setSign: (id: SignId, element: HTMLElement, text: string | null) => void
+  /** Nobody is touching anything: the captions step back. */
+  setQuiet: (quiet: boolean) => void
 }
 
 const ART_SIZE = 240
@@ -54,6 +75,21 @@ const EARLY_MS = 4
 const FADE_MS = 2000
 /** Somebody skipping through scenes never stacks more than this. */
 const MAX_LAYERS = 4
+/** The light and the captions never jump after a slow frame, and the light comes out of its rest with a short step. */
+const MAX_STEP_MS = 100
+const LIGHT_FIRST_MS = 16
+/** Each one hangs from its corner, and the logo is the one that stands out. */
+const SIGNS: Record<SignId, { side: 'left' | 'right'; strength: number; spot: 0 | 1 }> = {
+  logo: { side: 'left', strength: 1, spot: 0 },
+  online: { side: 'right', strength: 0.75, spot: 1 },
+}
+/** What is left of the captions when nobody touches anything, and how long a whole fade takes. */
+const QUIET_SIGNS = 0.35
+const SIGN_OUT_MS = 2000
+const SIGN_IN_MS = 700
+/** The lamp of the counter: one slow beat, and how far down it goes. */
+const LAMP_MS = 2800
+const LAMP_LOW = 0.35
 
 const ease = (k: number) => k * k * (3 - 2 * k)
 
@@ -69,6 +105,11 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
   let image: ImageData | null = null
   let bytes = new Uint8Array()
   let paintedAt = 0
+  let presentedAt = 0
+  let nap: ReturnType<typeof setTimeout> | undefined
+  let quiet = false
+  const signs = new Map<SignId, Sign>()
+  const light = createLight(host.hasAttribute('data-waiting'))
 
   const describe = () => canvas.setAttribute('aria-label', getScene(wanted).subtitle[lang])
 
@@ -95,6 +136,41 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
     return layer
   }
 
+  /** From a point of the window to the picture behind it, from 0 to 1. */
+  const locate = (clientX: number, clientY: number) => {
+    const x = clientX / host.clientWidth
+    const y = clientY / host.clientHeight
+    return renderer ? renderer.locate(x, y) : { x, y }
+  }
+
+  /** The element is as big as the caption that the picture draws behind it. */
+  const fitSign = ({ element, caption }: Sign) => {
+    if (!out) return
+    element.style.width = `${(caption.width / out.w) * host.clientWidth}px`
+    element.style.height = `${(CAPTION_HEIGHT / out.h) * host.clientHeight}px`
+  }
+
+  /**
+   * Over the dark: the channel is on the air before the lights are. The page
+   * decides where, and it is asked every time because its margins also move.
+   */
+  const drawSigns = (picture: Pixels, elapsed: number) => {
+    const beat = still ? 1 : LAMP_LOW + (1 - LAMP_LOW) * (0.5 + 0.5 * Math.cos((paintedAt / LAMP_MS) * 2 * Math.PI))
+    for (const [id, sign] of signs) {
+      const { side, strength, spot } = SIGNS[id]
+      const goal = !sign.shown ? 0 : quiet ? QUIET_SIGNS : 1
+      sign.level = goal > sign.level ? Math.min(goal, sign.level + elapsed / SIGN_IN_MS) : Math.max(goal, sign.level - elapsed / SIGN_OUT_MS)
+      if (sign.level === 0) continue
+      const { width } = sign.caption
+      const rect = sign.element.getBoundingClientRect()
+      const corner = locate(rect[side], rect.top)
+      const x = Math.round(corner.x * picture.w) - (side === 'right' ? width : 0)
+      const y = Math.round(corner.y * picture.h)
+      paintCaption(picture, sign.caption, x, y, sign.level * strength, beat)
+      renderer?.focus(spot, (x + width / 2) / picture.w, (y + CAPTION_HEIGHT / 2) / picture.h, width / picture.w, (CAPTION_HEIGHT * 2) / picture.h)
+    }
+  }
+
   /** Moves every visible scene forward. */
   const paint = (now: number) => {
     paintedAt = now
@@ -109,6 +185,11 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
       if (i === 0) out!.data.set(frame.data)
       else crossfade(out!, frame, ease(clamp((now - since) / FADE_MS)))
     })
+    const elapsed = still ? Infinity : Math.min(now - presentedAt, MAX_STEP_MS)
+    light.move(still || light.moving ? elapsed : Math.min(elapsed, LIGHT_FIRST_MS), out.w, out.h)
+    light.paint(out)
+    drawSigns(out, elapsed)
+    presentedAt = now
     if (image) ctx?.putImageData(image, 0, 0)
     renderer?.render(bytes, out.w, out.h, paintedAt / 1000, current.grain, still)
     // It joins the page with its first picture: an empty WebGL canvas is black.
@@ -122,18 +203,25 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
   }
 
   const wake = () => {
+    nap = undefined
     requestAnimationFrame(loop)
+  }
+  /** Something moves before the next frame of the art is due. */
+  const rouse = () => {
+    if (nap === undefined) return
+    clearTimeout(nap)
+    wake()
   }
   const loop = () => {
     // Not the timestamp of the frame: after a nap it can be from before waking up, and the frame would wait for nothing.
     const now = performance.now()
     const due = now - paintedAt >= FRAME_MS - EARLY_MS
     if (due) paint(now)
-    // The art keeps its 12 FPS, but a crossfade uses every frame of the screen.
-    if (due || layers.length > 1) present(now)
+    // The art keeps its 12 FPS, but a crossfade and the light use every frame of the screen.
+    if (due || layers.length > 1 || light.moving) present(now)
     // Between frames there is nothing to do, so the browser can rest instead of waking up 60 or 120 times per second.
-    const rest = layers.length > 1 ? 0 : paintedAt + FRAME_MS - EARLY_MS - performance.now()
-    if (rest > EARLY_MS) setTimeout(wake, rest)
+    const rest = layers.length > 1 || light.moving ? 0 : paintedAt + FRAME_MS - EARLY_MS - performance.now()
+    if (rest > EARLY_MS) nap = setTimeout(wake, rest)
     else wake()
   }
 
@@ -193,6 +281,7 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
       canvas.style.width = `${(w * unit) / dpr}px`
       canvas.style.height = `${(h * unit) / dpr}px`
     }
+    signs.forEach(fitSign)
     if (layers.length === 0) showWanted()
     else {
       // Every layer comes painted from createLayer.
@@ -226,6 +315,34 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
     },
     setWaiting: (waiting) => {
       host.toggleAttribute('data-waiting', waiting)
+      light.setWaiting(waiting)
+      if (still) redraw()
+      else rouse()
+    },
+    point: (at) => {
+      if (still) return
+      light.aim(at && locate(at.clientX, at.clientY))
+      rouse()
+    },
+    setSign: (id, element, text) => {
+      const known = signs.get(id)
+      // Without text, what it said stays there while it fades out.
+      const said = text ?? known?.text
+      if (said === undefined) return
+      const sign: Sign = {
+        element,
+        text: said,
+        caption: known?.text === said ? known.caption : createCaption(said),
+        level: known?.level ?? 0,
+        shown: text !== null,
+      }
+      signs.set(id, sign)
+      fitSign(sign)
+      if (still) redraw()
+    },
+    setQuiet: (next) => {
+      quiet = next
+      if (still) redraw()
     },
   }
 }

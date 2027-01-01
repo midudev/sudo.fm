@@ -36,6 +36,13 @@ export const mountStart = (radio: Radio, existing?: HTMLButtonElement | null) =>
     void radio.play()
   })
 
+  // The pointer is a lantern (light.ts), so the title casts its shadow to the other side. The styles say how far.
+  const title = button.querySelector<HTMLElement>('.start-title')!
+  scope.on(button, 'pointermove', ({ clientX, clientY }) => {
+    title.style.setProperty('--shadow-x', (1 - (2 * clientX) / window.innerWidth).toFixed(3))
+    title.style.setProperty('--shadow-y', (1 - (2 * clientY) / window.innerHeight).toFixed(3))
+  })
+
   scope.watch(
     radio.state,
     (s) => s.track === null,

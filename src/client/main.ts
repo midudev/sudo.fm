@@ -13,6 +13,9 @@ const stage = createStage(document.getElementById('scene')!, {
   weather: { rain, storm: 0, grain: 0 },
   crt: isCrtOn(),
 })
+// The build leaves it in the HTML, so the first picture already has the logo.
+const brand = document.querySelector<HTMLElement>('.brand')
+if (brand) stage.setSign('logo', brand, brand.textContent)
 
 const { startApp } = await import('./app.ts')
 startApp({ stage, scene, rain })

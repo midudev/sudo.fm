@@ -172,6 +172,8 @@ src/client/player/         audio y fundidos, cola, Media Session
 src/client/analytics/      PlayTracker (puro) + envío por lotes (sin conectar)
 src/client/radio/          UI pública
 src/client/radio/stage.ts  la escena, fuera de la interfaz
+src/client/radio/light.ts  la luz de la pantalla de inicio, que sigue al puntero
+src/client/radio/captions.ts  el logo y la gente online, dibujados dentro de la escena
 src/client/pages/          páginas sin JavaScript (solo se ejecutan en el build)
 test/d1.ts                 D1 sobre node:sqlite para los tests de la API
 ```
