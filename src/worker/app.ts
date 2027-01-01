@@ -4,6 +4,7 @@ import { emptyCounters } from '../shared/metrics.ts'
 import { pickNextTrack } from '../shared/ranking.ts'
 import { buildAdminReport } from '../shared/report.ts'
 import type { Counters, Track } from '../shared/types.ts'
+import { filterTracksByVibe, parseVibeId } from '../shared/vibes.ts'
 import { authorizeAdmin } from './access.ts'
 import { writeAnalytics } from './analytics.ts'
 import { incrementStatements, loadAdminData, loadAllTime, loadPublicLikes, setLike } from './db.ts'
@@ -65,10 +66,12 @@ export const createApp = (catalog: readonly Track[]): App => {
     return json({ accepted: events.length, rejected: parsed.rejected }, 202)
   }
 
-  // GET /api/next?current=&recent=a,b&exclude=c — the radio's next pick.
+  // GET /api/next?current=&recent=a,b&exclude=c&vibe= — the radio's next pick.
   const getNext = async (url: URL, env: AppEnv): Promise<Response> => {
     const stats = await rankingStats(env.DB)
-    const candidates = playable.map((track) => ({
+    const vibe = parseVibeId(url.searchParams.get('vibe'))
+    const pool = filterTracksByVibe(playable, vibe)
+    const candidates = pool.map((track) => ({
       id: track.id,
       createdAt: track.createdAt,
       stats: { ...(stats.get(track.id) ?? emptyCounters()), duration: track.duration },

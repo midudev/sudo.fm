@@ -5,7 +5,7 @@ import { createApp } from './app.ts'
 import type { AppEnv } from './env.ts'
 import { hashListener } from './listener.ts'
 
-const ORIGIN = 'https://ship.fm'
+const ORIGIN = 'https://sudo.fm'
 const LISTENER = '6f1c1d0e-8a4b-4c7e-9d2f-1a2b3c4d5e6f'
 const SESSION = 'session-12345678'
 
@@ -160,6 +160,18 @@ describe('GET /api/next', () => {
     const ids = new Set<string>()
     for (let i = 0; i < 50; i++) ids.add(((await (await call('/api/next')).json()) as { id: string }).id)
     expect(ids.has('pending-one')).toBe(false)
+  })
+
+  it('filters by vibe when requested', async () => {
+    const vibeApp = createApp([
+      track('rain-piano', { genres: ['lofi', 'piano'], moods: ['rainy'] }),
+      track('night-rhodes', { genres: ['lofi', 'rhodes'], moods: ['late-night'] }),
+    ])
+    for (let i = 0; i < 10; i++) {
+      const res = await vibeApp.fetch(new Request(`${ORIGIN}/api/next?vibe=rain`), env, ctx)
+      const pick = (await res.json()) as { id: string }
+      expect(pick.id).toBe('rain-piano')
+    }
   })
 })
 

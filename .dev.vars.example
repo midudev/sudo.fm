@@ -1,7 +1,7 @@
 # Copy to .dev.vars for local development (never commit .dev.vars).
 
 # Secret used to HMAC the anonymous browser id before storing likes.
-# Production: `pnpm cf workers secrets update LISTENER_SECRET --worker ship-fm` with a long random value
+# Production: `pnpm cf workers secrets update LISTENER_SECRET --worker sudo-fm` with a long random value
 # (e.g. `openssl rand -hex 32`). Changing it later "forgets" who liked what.
 LISTENER_SECRET="dev-only-change-me-0123456789abcdef"
 

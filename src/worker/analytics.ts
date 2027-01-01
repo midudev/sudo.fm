@@ -1,7 +1,7 @@
 import type { AnalyticsEventType } from '../shared/events.ts'
 
 /**
- * Analytics Engine data point layout (dataset `ship_fm_events`):
+ * Analytics Engine data point layout (dataset `sudo_fm_events`):
  *
  *   index1   track_id     sampling key
  *   blob1    event        impression | start | valid_play | complete | skip_10 | skip_30 | replay | listen | like | unlike
