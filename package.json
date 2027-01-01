@@ -1,21 +1,24 @@
 {
-  "name": "ship-fm",
+  "name": "sudo-fm",
   "private": true,
   "type": "module",
   "version": "0.1.0",
+  "packageManager": "bun@1.5.0",
   "engines": {
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "node scripts/dev-setup.ts && vite",
+    "dev": "vite",
     "build": "vite build",
     "preview": "vite build && vite preview",
-    "deploy": "node scripts/d1-migrate.ts && cf deploy",
+    "upload-audio": "node scripts/upload-audio.ts",
+    "deploy": "bun run upload-audio && AUDIO_BASE_URL=https://audio.sudo.fm/ SKIP_AUDIO_COPY=1 cf deploy",
     "test": "bun test",
     "test:watch": "bun test --watch",
     "typecheck": "bun check -b --no-script",
     "lint": "bun lint --no-script --max-warnings=0 src scripts vite",
     "check": "bun run typecheck && bun run lint && bun run test && bun run build",
+    "check:ci": "bun run cf-typegen && bun run typecheck && bun run lint && bun run test",
     "cf-typegen": "cf workers types",
     "db:migrate:local": "node scripts/d1-migrate.ts --local",
     "db:migrate:remote": "node scripts/d1-migrate.ts",
