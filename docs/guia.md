@@ -93,7 +93,7 @@ En producción las canciones salen del bucket `sudo-fm-audio`, conectado a `audi
 ## Reproductor
 
 - El audio vive **fuera de React** (`src/client/player/radio.ts`): los re-renders no pueden reiniciarlo. React se suscribe con `useSyncExternalStore`, y solo la barra de progreso se re-renderiza con `timeupdate`.
-- `preload="metadata"`. El siguiente audio solo se precarga cuando quedan ≤ 20 s de la canción actual. La siguiente canción se elige en el navegador y por adelantado, así que “siguiente” es instantáneo.
+- Abrir la página no descarga música (`preload="none"`): con HTTP/2, pedir solo los metadatos ya traía hasta 2 MB. La canción empieza a cargarse con el primer gesto (mover el ratón, tocar o pulsar una tecla). El siguiente audio solo se precarga cuando quedan ≤ 20 s de la canción actual. La siguiente canción se elige en el navegador y por adelantado, así que “siguiente” es instantáneo.
 - Las canciones se funden entre sí: 1,2 s al cambiar a mano y 2,5 s al llegar al final (`FADE_SKIP_S` y `FADE_END_S`). Lo hacen tres `<audio>` que se turnan (`src/client/player/decks.ts`). En iOS no hay fundido, porque no deja cambiar el volumen desde la web.
 - Al acabar una canción pasa sola a la siguiente; si un audio falla, salta a otra (y se detiene tras 3 errores seguidos).
 - Recuerda volumen y mute (`localStorage`), y la última canción con su posición si fue hace < 6 h.
@@ -113,7 +113,9 @@ Además de la radio hay páginas de HTML sin JavaScript: una por canal (`/lofi-p
 ## Rendimiento
 
 - El build deja la pantalla de inicio dentro de `index.html` (`src/client/pages/HomeShell.tsx`) con los estilos incluidos, y React la hidrata. Tiene que coincidir con el primer render de `RadioApp`: si no, React la descarta y el LCP empeora.
-- Los estilos van en línea y la CSP los permite por hash. Lo calcula `vite/site-plugin.ts` en cada build.
+- Los estilos y un script pequeño van en línea, y la CSP los permite por hash. Lo calcula `vite/site-plugin.ts` en cada build.
+- Ese script (`src/client/boot.ts`) elige la escena de la visita, pone de fondo un degradado con sus colores y pide sus archivos antes que los de la app. Los degradados se calculan en el build a partir de cada escena (`src/client/radio/scenes/glow.ts`). En desarrollo no existe, y la elección la hace `src/client/main.ts`.
+- La escena vive fuera de React (`src/client/radio/stage.ts`), así que se ve sin esperar a la app.
 - El catálogo viaja comprimido por columnas (`src/shared/catalogCodec.ts`) y en su propio archivo, igual que React, para que un cambio no invalide la caché del resto.
 - La escena se dibuja a 12 FPS y el bucle duerme entre fotogramas.
 - Las fuentes son subconjuntos latinos de [Geist](https://github.com/vercel/geist-font), hechos con `subset-font`: Geist Mono fija en peso 400 y Geist Pixel Square. Se cachean un año, así que cambia el nombre del archivo si las regeneras.
@@ -135,6 +137,7 @@ src/worker/                Worker; `index.ts` solo sirve la web, el resto es la 
 src/client/player/         audio y fundidos, cola, Media Session
 src/client/analytics/      PlayTracker (puro) + envío por lotes (sin conectar)
 src/client/radio/          UI pública
+src/client/radio/stage.ts  la escena, fuera de React
 src/client/pages/          páginas sin JavaScript (solo se ejecutan en el build)
 src/client/admin/          panel /admin (sin conectar)
 test/d1.ts                 D1 sobre node:sqlite para los tests de la API

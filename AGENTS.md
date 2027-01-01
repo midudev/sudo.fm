@@ -28,6 +28,7 @@ bun run dev
 - Named exports, strict TypeScript, no component libraries.
 - Page text and metadata live in `src/shared/pages.ts` and never reach the client bundle; addresses live in `src/shared/site.ts`.
 - `src/client/pages/HomeShell.tsx` must match the first render of `RadioApp` (the build prerenders it and React hydrates it).
+- The scene lives outside React too (`src/client/radio/stage.ts`): components only tell it what to show. `src/client/boot.ts` is inlined in the HTML, so keep it tiny and never import the scene definitions there.
 - Scene helpers in `scenes/pixels.ts` must keep their output identical when optimized.
 
 ## Documentation
