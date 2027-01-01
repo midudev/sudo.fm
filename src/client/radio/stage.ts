@@ -16,7 +16,7 @@
  */
 import { getScene, type SceneId } from '../../shared/scenes.ts'
 import { lang } from '../lib/lang.ts'
-import { CAPTION_HEIGHT, createCaption, paintCaption, type Caption } from './captions.ts'
+import { COUNTER_FONT, createCaption, LOGO_FONT, paintCaption, type Caption, type Font } from './captions.ts'
 import { createCrtRenderer, type CrtRenderer } from './crtRenderer.ts'
 import { createLight } from './light.ts'
 import { getSceneFactory, loadScene } from './scenes/index.ts'
@@ -79,9 +79,9 @@ const MAX_LAYERS = 4
 const MAX_STEP_MS = 100
 const LIGHT_FIRST_MS = 16
 /** Each one hangs from its corner, and the logo is the one that stands out. */
-const SIGNS: Record<SignId, { side: 'left' | 'right'; strength: number; spot: 0 | 1 }> = {
-  logo: { side: 'left', strength: 1, spot: 0 },
-  online: { side: 'right', strength: 0.75, spot: 1 },
+const SIGNS: Record<SignId, { font: Font; side: 'left' | 'right'; strength: number; spot: 0 | 1 }> = {
+  logo: { font: LOGO_FONT, side: 'left', strength: 1, spot: 0 },
+  online: { font: COUNTER_FONT, side: 'right', strength: 0.75, spot: 1 },
 }
 /** What is left of the captions when nobody touches anything, and how long a whole fade takes. */
 const QUIET_SIGNS = 0.35
@@ -147,7 +147,7 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
   const fitSign = ({ element, caption }: Sign) => {
     if (!out) return
     element.style.width = `${(caption.width / out.w) * host.clientWidth}px`
-    element.style.height = `${(CAPTION_HEIGHT / out.h) * host.clientHeight}px`
+    element.style.height = `${(caption.height / out.h) * host.clientHeight}px`
   }
 
   /**
@@ -161,13 +161,13 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
       const goal = !sign.shown ? 0 : quiet ? QUIET_SIGNS : 1
       sign.level = goal > sign.level ? Math.min(goal, sign.level + elapsed / SIGN_IN_MS) : Math.max(goal, sign.level - elapsed / SIGN_OUT_MS)
       if (sign.level === 0) continue
-      const { width } = sign.caption
+      const { width, height } = sign.caption
       const rect = sign.element.getBoundingClientRect()
       const corner = locate(rect[side], rect.top)
       const x = Math.round(corner.x * picture.w) - (side === 'right' ? width : 0)
       const y = Math.round(corner.y * picture.h)
       paintCaption(picture, sign.caption, x, y, sign.level * strength, beat)
-      renderer?.focus(spot, (x + width / 2) / picture.w, (y + CAPTION_HEIGHT / 2) / picture.h, width / picture.w, (CAPTION_HEIGHT * 2) / picture.h)
+      renderer?.focus(spot, (x + width / 2) / picture.w, (y + height / 2) / picture.h, width / picture.w, (height * 2) / picture.h)
     }
   }
 
@@ -332,7 +332,7 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
       const sign: Sign = {
         element,
         text: said,
-        caption: known?.text === said ? known.caption : createCaption(said),
+        caption: known?.text === said ? known.caption : createCaption(said, SIGNS[id].font),
         level: known?.level ?? 0,
         shown: text !== null,
       }

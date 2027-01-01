@@ -6,33 +6,41 @@
  */
 import { hex, tint, type Pixels } from './scenes/pixels.ts'
 
-/** Only what the captions say. Every glyph is as tall as the others and as wide as it needs. */
-export const GLYPHS: Readonly<Record<string, readonly string[]>> = {
-  ' ': ['..', '..', '..', '..', '..', '..'],
-  // A lamp that beats.
-  '•': ['..', '..', '..', '**', '**', '..'],
+/** Only the letters it needs. All of them are equally tall, and as wide as they have to be. */
+export type Font = Readonly<Record<string, readonly string[]>>
+
+export const LOGO_FONT: Font = {
   '.': ['.', '.', '.', '.', '.', '#'],
-  ',': ['..', '..', '..', '..', '.#', '#.'],
-  '0': ['.##.', '#..#', '#..#', '#..#', '#..#', '.##.'],
-  '1': ['.#.', '##.', '.#.', '.#.', '.#.', '###'],
-  '2': ['.##.', '#..#', '...#', '..#.', '.#..', '####'],
-  '3': ['###.', '...#', '.##.', '...#', '...#', '###.'],
-  '4': ['#..#', '#..#', '#..#', '####', '...#', '...#'],
-  '5': ['####', '#...', '###.', '...#', '...#', '###.'],
-  '6': ['.##.', '#...', '###.', '#..#', '#..#', '.##.'],
-  '7': ['####', '...#', '..#.', '..#.', '.#..', '.#..'],
-  '8': ['.##.', '#..#', '.##.', '#..#', '#..#', '.##.'],
-  '9': ['.##.', '#..#', '#..#', '.###', '...#', '.##.'],
   d: ['...#', '...#', '.###', '#..#', '#..#', '.###'],
-  e: ['....', '....', '.##.', '####', '#...', '.###'],
   f: ['.##', '.#.', '###', '.#.', '.#.', '.#.'],
-  i: ['#', '.', '#', '#', '#', '#'],
-  l: ['#', '#', '#', '#', '#', '#'],
   m: ['.....', '.....', '####.', '#.#.#', '#.#.#', '#.#.#'],
-  n: ['....', '....', '###.', '#..#', '#..#', '#..#'],
   o: ['....', '....', '.##.', '#..#', '#..#', '.##.'],
   s: ['....', '....', '.###', '##..', '..##', '###.'],
   u: ['....', '....', '#..#', '#..#', '#..#', '.###'],
+}
+
+/** A size smaller than the logo. */
+export const COUNTER_FONT: Font = {
+  ' ': ['.', '.', '.', '.', '.'],
+  // A lamp that beats.
+  '•': ['..', '..', '**', '**', '..'],
+  '.': ['.', '.', '.', '.', '#'],
+  ',': ['..', '..', '..', '.#', '#.'],
+  '0': ['###', '#.#', '#.#', '#.#', '###'],
+  '1': ['.#.', '##.', '.#.', '.#.', '###'],
+  '2': ['###', '..#', '###', '#..', '###'],
+  '3': ['###', '..#', '.##', '..#', '###'],
+  '4': ['#.#', '#.#', '###', '..#', '..#'],
+  '5': ['###', '#..', '###', '..#', '###'],
+  '6': ['###', '#..', '###', '#.#', '###'],
+  '7': ['###', '..#', '..#', '.#.', '.#.'],
+  '8': ['###', '#.#', '###', '#.#', '###'],
+  '9': ['###', '#.#', '###', '..#', '###'],
+  e: ['...', '###', '#.#', '##.', '###'],
+  i: ['#', '.', '#', '#', '#'],
+  l: ['#', '#', '#', '#', '#'],
+  n: ['...', '##.', '#.#', '#.#', '#.#'],
+  o: ['...', '###', '#.#', '#.#', '###'],
 }
 
 const INK = hex('#f6efe2')
@@ -40,31 +48,32 @@ const SHADE = hex('#090712')
 /** The outline keeps it readable over snow and bright skies. In the dark nobody sees it. */
 const SHADE_LEVEL = 0.6
 
-export const CAPTION_HEIGHT = 6
-
 type Cells = readonly (readonly [x: number, y: number])[]
 
 export interface Caption {
   width: number
+  height: number
   ink: Cells
   lamp: Cells
   shade: Cells
 }
 
-/** A character without a glyph is left out. */
-export const createCaption = (text: string): Caption => {
-  const glyphs = [...text].flatMap((char) => (GLYPHS[char] ? [GLYPHS[char]] : []))
-  const rows = Array.from({ length: CAPTION_HEIGHT }, (_, y) => glyphs.map((glyph) => glyph[y]!).join('.'))
-  const width = rows[0]!.length
+/** A character that is not in the font is left out. */
+export const createCaption = (text: string, font: Font): Caption => {
+  const glyphs = [...text].flatMap((char) => (font[char] ? [font[char]] : []))
+  const height = glyphs[0]?.length ?? 0
+  const rows = Array.from({ length: height }, (_, y) => glyphs.map((glyph) => glyph[y]!).join('.'))
+  const width = rows[0]?.length ?? 0
   const at = (x: number, y: number) => rows[y]?.[x] ?? '.'
   const around = [-1, 0, 1]
   const find = (matches: (x: number, y: number) => boolean): Cells => {
     const cells: [number, number][] = []
-    for (let y = -1; y <= CAPTION_HEIGHT; y++) for (let x = -1; x <= width; x++) if (matches(x, y)) cells.push([x, y])
+    for (let y = -1; y <= height; y++) for (let x = -1; x <= width; x++) if (matches(x, y)) cells.push([x, y])
     return cells
   }
   return {
     width,
+    height,
     ink: find((x, y) => at(x, y) === '#'),
     lamp: find((x, y) => at(x, y) === '*'),
     shade: find((x, y) => at(x, y) === '.' && around.some((dy) => around.some((dx) => at(x + dx, y + dy) !== '.'))),
