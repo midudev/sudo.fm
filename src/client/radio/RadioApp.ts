@@ -4,7 +4,7 @@ import { formatOnlineCount, spokenOnlineCount } from '../../shared/presence.ts'
 import { sceneForVibe } from '../../shared/sceneBag.ts'
 import { getScene, nextScene, soundsFor, type SceneId } from '../../shared/scenes.ts'
 import type { VibeId } from '../../shared/vibes.ts'
-import { createScope, el, type Child, type Cleanup } from '../lib/dom.ts'
+import { createScope, el, setTip, type Child, type Cleanup } from '../lib/dom.ts'
 import { formatTime } from '../lib/format.ts'
 import { lang, rememberLang, t } from '../lib/i18n.ts'
 import { local } from '../lib/storage.ts'
@@ -58,8 +58,8 @@ interface ToolOptions {
 }
 
 /** A dock button that opens its page of the panel. */
-const createToolButton = ({ label, shortcut, onClick, content }: ToolOptions): HTMLButtonElement =>
-  el(
+const createToolButton = ({ label, shortcut, onClick, content }: ToolOptions): HTMLButtonElement => {
+  const button = el(
     'button',
     {
       type: 'button',
@@ -67,11 +67,13 @@ const createToolButton = ({ label, shortcut, onClick, content }: ToolOptions): H
       'aria-expanded': false,
       'aria-label': label,
       'aria-keyshortcuts': shortcut,
-      title: shortcut ? `${label} (${shortcut})` : label,
       onClick,
     },
     content,
   )
+  setTip(button, label, shortcut)
+  return button
+}
 
 export const mountRadioApp = (
   root: HTMLElement,
@@ -207,7 +209,7 @@ export const mountRadioApp = (
     viewport.toggleAttribute('data-crt', crt)
     stage.setCrt(crt)
     crtTool.setAttribute('aria-pressed', String(crt))
-    crtTool.title = crt ? t.crtOffHint : t.crtOnHint
+    setTip(crtTool, crt ? t.crtOff : t.crtOn, 'E')
   }
 
   const syncWeather = () => {
@@ -414,7 +416,7 @@ export const mountRadioApp = (
     ({ running, remaining }) => {
       const label = running ? t.focusLeft(formatTime(remaining)) : t.focus
       focusTool.setAttribute('aria-label', label)
-      focusTool.title = label
+      setTip(focusTool, label)
       if (running) {
         timerTextEl.textContent = formatTime(remaining)
         if (showingTimerText !== true) {

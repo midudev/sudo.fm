@@ -1,4 +1,4 @@
-import { appendChildren, createScope, el, type Child, type Cleanup } from '../lib/dom.ts'
+import { appendChildren, createScope, el, setTip, type Child, type Cleanup } from '../lib/dom.ts'
 import { t } from '../lib/i18n.ts'
 import { closeIcon } from './icons.ts'
 
@@ -28,6 +28,7 @@ export const createPanel = (label: string, onClose: () => void): PanelHandle => 
     },
     closeIcon(),
   )
+  setTip(closeButton, t.close, 'Esc')
   const aside = el(
     'aside',
     {

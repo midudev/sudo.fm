@@ -358,11 +358,11 @@ noscript {
   justify-content: center;
   min-width: 40px;
   height: 44px;
-  transition: opacity 120ms;
+  transition: color 120ms;
 }
 
-.icon-btn:hover:not(:disabled) {
-  opacity: 0.7;
+.icon-btn:hover:not(:disabled, [aria-expanded='true']) {
+  color: var(--ink-2);
 }
 
 .icon-btn svg {
@@ -461,12 +461,98 @@ noscript {
   font: 400 18px/1 var(--pixel);
 }
 
-.crt-btn[aria-pressed='false'] {
-  opacity: 0.5;
+.crt-btn[aria-pressed='false'],
+.icon-btn[aria-busy] {
+  color: rgb(246 239 226 / 0.5);
 }
 
-.icon-btn[aria-busy] {
-  opacity: 0.5;
+/* ─── Tooltips ───────────────────────────────────────────────────────── */
+
+/*
+ * A label of the same paper as the keys, with the key that does the same in a
+ * darker box (setTip in src/client/lib/dom.ts). It is a single pseudo-element:
+ * the boxes and the two steps of the arrow are layers of its background.
+ */
+[data-tip]::before {
+  --hidden-at: -50% 4px;
+  --shown-at: -50% 0;
+  --arrow: 8px;
+  /* Left side of its base and of its tip, which is narrower. */
+  --arrow-x: 50%;
+  --tip-x: 50%;
+  --box: calc(100% - var(--arrow));
+  --paper: linear-gradient(var(--ink), var(--ink));
+  --key-paper: linear-gradient(#d2c6b6, #d2c6b6);
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  z-index: 1;
+  padding: 6px 1ch calc(6px + var(--arrow));
+  background:
+    var(--paper) var(--arrow-x) calc(100% - 4px) / 12px 4px no-repeat,
+    var(--paper) var(--tip-x) 100% / 4px 4px no-repeat,
+    var(--key-paper) 100% 0 / var(--key-box, 0) var(--box) no-repeat,
+    var(--paper) 0 0 / calc(100% - 1px) var(--box) no-repeat;
+  color: var(--night);
+  font: 400 13px/20px var(--mono);
+  white-space: pre;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  translate: var(--hidden-at);
+  transition:
+    opacity 120ms ease-out,
+    translate 120ms ease-out,
+    visibility 120ms;
+}
+
+/* Two spaces: the margin of the text and the one of its box. */
+[data-key]::before {
+  --key-box: calc((var(--key-chars) + 2) * 1ch);
+  content: attr(data-tip) '  ' attr(data-key);
+}
+
+/* These are next to an edge of the screen, so the label grows towards the middle. */
+.crt-btn::before {
+  --hidden-at: 0 4px;
+  --shown-at: 0 0;
+  --arrow-x: calc(100% - 25px);
+  --tip-x: calc(100% - 29px);
+  right: -8px;
+  left: auto;
+}
+
+/* At the top of the panel there is no room above. */
+.panel-close::before {
+  --hidden-at: 4px 0;
+  --shown-at: 0 0;
+  --arrow: 0px;
+  top: 6px;
+  right: calc(100% + 4px);
+  bottom: auto;
+  left: auto;
+}
+
+[data-tip]:focus-visible::before {
+  opacity: 1;
+  visibility: visible;
+  translate: var(--shown-at);
+}
+
+/* It waits a little, so crossing the dock does not light them all. */
+@media (hover: hover) {
+  [data-tip]:hover:not(:disabled)::before {
+    opacity: 1;
+    visibility: visible;
+    translate: var(--shown-at);
+    transition-delay: 250ms;
+  }
+}
+
+/* Its panel is already open and says the same. */
+[data-tip][aria-expanded='true']::before {
+  display: none;
 }
 
 /* The track's progress is the bottom edge of the screen. */
@@ -861,6 +947,24 @@ noscript {
 
   .transport {
     margin-right: -7px;
+  }
+
+  /* The dock takes the whole width, so these also touch the edges. */
+  .tools > .icon-btn:first-child::before {
+    --hidden-at: 0 4px;
+    --shown-at: 0 0;
+    --arrow-x: 12px;
+    --tip-x: 16px;
+    left: 0;
+  }
+
+  .transport > :last-child::before {
+    --hidden-at: 0 4px;
+    --shown-at: 0 0;
+    --arrow-x: calc(100% - 24px);
+    --tip-x: calc(100% - 28px);
+    right: -10px;
+    left: auto;
   }
 
   .panel {

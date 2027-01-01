@@ -1,4 +1,4 @@
-import { createScope, el, setPresenceAttr } from '../lib/dom.ts'
+import { createScope, el, setPresenceAttr, setTip } from '../lib/dom.ts'
 import { formatTime, spokenTime } from '../lib/format.ts'
 import { t } from '../lib/i18n.ts'
 import type { Likes } from '../likes.ts'
@@ -34,10 +34,10 @@ const createTransport = (radio: Radio) => {
       onClick: radio.previous,
       'aria-label': t.previousTrack,
       'aria-keyshortcuts': 'ArrowLeft',
-      title: t.previousHint,
     },
     prevIcon(),
   )
+  setTip(prevBtn, t.previousTrack, '←')
 
   const playBtn = el('button', {
     type: 'button',
@@ -54,10 +54,10 @@ const createTransport = (radio: Radio) => {
       onClick: radio.next,
       'aria-label': t.nextTrack,
       'aria-keyshortcuts': 'ArrowRight',
-      title: t.nextHint,
     },
     nextIcon(),
   )
+  setTip(nextBtn, t.nextTrack, '→')
 
   const element = el('div', { className: 'transport' }, prevBtn, playBtn, nextBtn)
 
@@ -81,8 +81,9 @@ const createTransport = (radio: Radio) => {
         showingPause = showPause
         playBtn.replaceChildren(showPause ? pauseIcon() : playIcon())
       }
-      playBtn.setAttribute('aria-label', showPause ? t.pause : t.play)
-      playBtn.title = showPause ? t.pauseHint : t.playHint
+      const label = showPause ? t.pause : t.play
+      playBtn.setAttribute('aria-label', label)
+      setTip(playBtn, label, t.spaceKey)
       setPresenceAttr(playBtn, 'aria-busy', status === 'loading')
     },
   )
@@ -109,7 +110,7 @@ const createLikeButton = (radio: Radio, likes: Likes) => {
     button.disabled = !track
     button.setAttribute('aria-pressed', String(liked))
     button.setAttribute('aria-label', track ? t.favoriteTrack(track.title) : t.favorite)
-    button.title = liked ? t.unsaveHint : t.saveHint
+    setTip(button, liked ? t.unsave : t.save, 'L')
     if (showingLiked !== liked) {
       showingLiked = liked
       button.replaceChildren(liked ? heartIcon() : heartOutlineIcon())
@@ -153,8 +154,9 @@ const createVolume = (radio: Radio) => {
     const { volume, muted } = radio.state.get()
     const level = muted ? 0 : Math.round(volume * 100)
     const isMuted = level === 0
-    muteBtn.setAttribute('aria-label', isMuted ? t.unmute : t.mute)
-    muteBtn.title = isMuted ? t.unmuteHint : t.muteHint
+    const label = isMuted ? t.unmute : t.mute
+    muteBtn.setAttribute('aria-label', label)
+    setTip(muteBtn, label, 'M')
     if (showingMuted !== isMuted) {
       showingMuted = isMuted
       muteBtn.replaceChildren(isMuted ? mutedIcon() : speakerIcon())

@@ -219,3 +219,12 @@ export const setPresenceAttr = (element: Element, name: string, present: boolean
   if (present) element.setAttribute(name, 'true')
   else element.removeAttribute(name)
 }
+
+/** The tooltip of an icon and the key that does the same. It is all CSS (`[data-tip]` in global.css). */
+export const setTip = (button: HTMLElement, text: string, key = ''): void => {
+  button.dataset.tip = text
+  if (!key) return
+  button.dataset.key = key
+  // The font is monospaced, so this is enough to know how wide the box of the key is.
+  button.style.setProperty('--key-chars', String(key.length))
+}
