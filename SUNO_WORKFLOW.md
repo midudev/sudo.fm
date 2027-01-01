@@ -1,9 +1,9 @@
 # Suno workflow
 
-Cómo pasar de una idea en Suno a una canción sonando en ship.fm. La app nunca habla con Suno: tú generas y descargas a mano, y el repo es la única fuente de verdad.
+Cómo pasar de una idea en Suno a una canción sonando en sudo.fm. La app nunca habla con Suno: tú generas y descargas a mano, y el repo es la única fuente de verdad.
 
 ```
-Suno (manual) → MP3 descargado → pnpm add-track → escuchar → pnpm approve-track → git commit → pnpm run deploy
+Suno (manual) → MP3 descargado → pnpm add-track → escuchar → pnpm approve-track → bun run upload-audio → git commit → git push
 ```
 
 ## Modo tanda (recomendado)
@@ -56,12 +56,12 @@ pnpm add-track ~/Downloads/night-shift.mp3 \
 ```
 
 - Lo que no pases por flag te lo pregunta (en un terminal interactivo). Solo el archivo es obligatorio.
-- `--normalize` (requiere `silice` o `ffmpeg`) ajusta la sonoridad a −16 LUFS para que todas las canciones suenen al mismo volumen. Muy recomendable.
+- `--normalize` ajusta la sonoridad a −16 LUFS para que todas las canciones suenen al mismo volumen. Muy recomendable.
 - `--move` mueve el archivo en vez de copiarlo.
 - `--preset` es el id del prompt usado (abajo). Así el panel `/admin` te dice qué prompts funcionan mejor.
 - `--plan` es el plan de Suno que tenías **al generar** la canción. Los derechos dependen de eso.
 
-El script crea un slug estable, copia el audio a `audio/<id>.<hash>.mp3`, lee la duración y añade la entrada a `catalog/tracks.json` con `rightsStatus: "pending"`. **Una canción pendiente nunca se publica.**
+El script crea un slug estable, convierte el audio a AAC en `audio/<id>.<hash>.m4a`, lee la duración y añade la entrada a `catalog/tracks.json` con `rightsStatus: "pending"`. **Una canción pendiente nunca se publica.**
 
 ## 3. Revisar derechos y aprobar
 
@@ -81,15 +81,16 @@ No etiquetes nada como “copyright-free” solo porque lo haya generado una IA.
 
 ```bash
 pnpm tracks list          # ON AIR / PENDING / OFF
-git add audio catalog && git commit -m "add night-shift"
-pnpm run deploy
+bun run upload-audio      # sube la canción a R2; no va en Git
+git add catalog && git commit -m "add night-shift"
+git push                  # publica la web
 ```
 
-Ojo: `pnpm deploy` a secas es un comando interno de pnpm; usa `pnpm run deploy`. En cuanto termina, la canción entra en la rotación. Empieza como `NEW` y recibe un empujón de exploración hasta que haya datos suficientes.
+En cuanto termina la publicación, la canción entra en la rotación. Empieza como `NEW` y recibe un empujón de exploración hasta que haya datos suficientes.
 
 ## Identidad sonora
 
-Lo que hace que algo “suene a ship.fm”:
+Lo que hace que algo “suene a sudo.fm”:
 
 - **Instrumental siempre.** Cero voces.
 - **70–90 BPM**, groove repetitivo y estable. Que pueda sonar de fondo durante horas.

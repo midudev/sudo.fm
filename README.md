@@ -1,16 +1,19 @@
-# ship.fm
+# sudo.fm
 
 Radio continua de música instrumental para concentrarse: lo-fi, jazz hop, boom bap suave, Rhodes, piano y ambient. Sin voces y sin anuncios.
 
 Un único proyecto de Cloudflare:
 
-- **SPA** (React + Vite) y **MP3** servidos como Workers Static Assets.
+- **SPA** (React + Vite) servida como Workers Static Assets.
+- **R2** para el audio, **AAC** en `.m4a`, desde `audio.sudo.fm`.
 - **Worker** con una API mínima en `/api/*`.
 - **D1** para agregados por canción y likes.
 - **Workers Analytics Engine** para el detalle de eventos de escucha.
 
 ```
-navegador ──▶ Static Assets  /, /admin, /assets/*, /audio/*.mp3
+navegador ──▶ Static Assets  /, /admin, /assets/*
+    │
+    ├──────▶ R2              audio.sudo.fm/*.m4a
     │
     └──────▶ Worker /api/*  ──▶ D1                (track_stats, track_stats_hourly, track_likes)
                             └─▶ Analytics Engine  (un data point por evento)
@@ -22,7 +25,7 @@ La radio aprende qué canciones gustan (escucha real, completas, likes, skips, r
 
 ## 1. Instalación
 
-Requisitos: Node ≥ 22.18 (los scripts `.ts` se ejecutan con Node directamente), Bun, una cuenta de Cloudflare y, opcionalmente, `silice` o `ffmpeg` (para normalizar volumen y para `bun run suno:import`).
+Requisitos: Node ≥ 22.18 (los scripts `.ts` se ejecutan con Node directamente), Bun, una cuenta de Cloudflare y `silice` o `ffmpeg` (para añadir canciones: convierten el audio a AAC y normalizan el volumen).
 
 ```bash
 bun install
@@ -56,23 +59,23 @@ Sin canciones aprobadas, la radio muestra el estado *off air*. El catálogo incl
 
 ```bash
 cf auth login
-cf d1 create --name ship-fm
+cf d1 create --name sudo-fm
 ```
 
 Copia el `id` que imprime en `cloudflare.config.ts`:
 
 ```ts
-DB: bindings.d1({ name: "ship-fm", id: "xxxxxxxx-…" }),
+DB: bindings.d1({ name: "sudo-fm", id: "xxxxxxxx-…" }),
 ```
 
 `scripts/d1-migrate.ts` (lo usan `bun run dev`, `bun run deploy` y `bun run db:migrate:*`) lee ese `id`: `cf d1 migrations apply` no acepta nombres.
 
 ## 4. Configurar Analytics Engine
 
-No hay que crear nada: el dataset `ship_fm_events` se crea con la primera escritura. El binding ya está en `cloudflare.config.ts`:
+No hay que crear nada: el dataset `sudo_fm_events` se crea con la primera escritura. El binding ya está en `cloudflare.config.ts`:
 
 ```ts
-ANALYTICS: bindings.analyticsEngineDataset({ name: "ship_fm_events" }),
+ANALYTICS: bindings.analyticsEngineDataset({ name: "sudo_fm_events" }),
 ```
 
 Si tu cuenta no lo ha usado nunca, entra una vez en **Workers & Pages → Analytics Engine** y actívalo.
@@ -90,7 +93,7 @@ bun run db:migrate:remote
 ## 6. Secrets
 
 ```bash
-openssl rand -hex 32 | bun run cf workers secrets update LISTENER_SECRET --worker ship-fm --type secret_text
+openssl rand -hex 32 | bun run cf workers secrets update LISTENER_SECRET --worker sudo-fm --type secret_text
 ```
 
 | Nombre | Tipo | Para qué |
@@ -111,27 +114,41 @@ Guía completa, con los prompts de Suno: **[SUNO_WORKFLOW.md](./SUNO_WORKFLOW.md
 bun run add-track ~/Downloads/night-shift.mp3 --preset midnight-rhodes --genres lofi,jazz-hop,rhodes --moods late-night --bpm 78 --suno https://suno.com/song/… --plan pro --normalize
 bun run approve-track night-shift
 bun run tracks list
-git add audio catalog && git commit -m "add night-shift"
-bun run deploy
+bun run upload-audio
+git add catalog && git commit -m "add night-shift"
+git push
 ```
 
+Música de otros artistas con licencia CC0 o CC BY (nunca NC ni ND), con su procedencia y su crédito:
+
+```bash
+bun run add-track ~/Downloads/night-owl.mp3 --source cc-by --artist "Broke For Free" --genres lofi,hip-hop --moods groove,focus \
+  --license "CC BY 4.0" --license-url https://creativecommons.org/licenses/by/4.0/ \
+  --source-url https://brokeforfree.bandcamp.com/track/night-owl --notes "Credit: Music by Broke For Free" --normalize
+```
+
+La lista de canciones acredita sola a cada artista del catálogo; su web se añade en `src/shared/credits.ts`.
+
 - El catálogo es `catalog/tracks.json`, versionado en Git y validado en cada build.
-- El audio está en `audio/<id>.<hash>.mp3`. El hash hace que las URLs sean inmutables, así que se cachean un año.
+- El audio está en `audio/<id>.<hash>.m4a`: AAC-LC a unos 128 kbps, que `add-track` genera a partir del MP3 que le des. El hash hace que las URLs sean inmutables, así que se cachean un año.
 - Una canción solo suena si cumple `rightsStatus === "approved" && active === true`. `add-track` siempre la crea como `pending`.
 - Las canciones pendientes no se publican: el build solo copia a `dist/` el audio de las aprobadas y activas, y el cliente solo recibe sus metadatos públicos.
 - Para retirar una canción: `bun run tracks deactivate <id>` (no borra nada). Para descartar una pendiente y su audio: `bun run tracks reject <id>`.
 
-Los MP3 pesan 3–8 MB. Si el repositorio crece mucho, activa Git LFS para `audio/*.mp3`.
+Las canciones no están en Git: viven en R2 y en tu carpeta `audio/`. Por eso hay que ejecutar `bun run upload-audio` antes del push. Si falta alguna en el bucket, la publicación falla y la web se queda como estaba.
 
 ## 8. Deploy
 
-```bash
-bun run deploy
-```
+Cada push a `main` publica la web con [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), que ejecuta:
 
-Aplica las migraciones remotas y ejecuta `cf deploy` (que hace el build). Se lanza con `bun run deploy`.
+1. `bun run check:ci`: genera los tipos de Cloudflare y pasa typecheck, lint y tests. Si algo falla, no se publica.
+2. `bun run deploy`: comprueba que las canciones están en R2 y ejecuta `cf deploy` (que hace el build).
 
-Para usar un dominio propio, añade `domains: ["ship.fm"]` en `worker` de `cloudflare.config.ts`.
+Esos dos comandos se configuran en Cloudflare, en **Workers & Pages → sudo-fm → Settings → Build**. La versión de Bun sale de `packageManager`, en `package.json`.
+
+Para publicar a mano, con lo que haya en tu carpeta: `bun run deploy`. También sube a R2 las canciones que falten.
+
+El dominio, `sudo.fm`, está en `domains`, dentro de `worker` en `cloudflare.config.ts`.
 
 ## 9. Proteger `/admin` con Cloudflare Access
 
@@ -153,9 +170,9 @@ Pasos:
    ```
 6. `bun run deploy`.
 
-Si usas el subdominio `*.workers.dev`, actívalo también en **Workers & Pages → ship-fm → Settings → Domains & Routes → workers.dev → Enable Cloudflare Access**, o desactiva `workers.dev` con `workersDev: false`. En cualquier caso, la API de admin rechaza peticiones sin un JWT válido.
+Si usas el subdominio `*.workers.dev`, actívalo también en **Workers & Pages → sudo-fm → Settings → Domains & Routes → workers.dev → Enable Cloudflare Access**, o desactiva `workers.dev` con `workersDev: false`. En cualquier caso, la API de admin rechaza peticiones sin un JWT válido.
 
-Si todavía no tienes Access, define `ADMIN_TOKEN` (`bun run cf workers secrets update ADMIN_TOKEN --worker ship-fm`): el panel te pedirá el token y lo guardará solo en `sessionStorage`.
+Si todavía no tienes Access, define `ADMIN_TOKEN` (`bun run cf workers secrets update ADMIN_TOKEN --worker sudo-fm`): el panel te pedirá el token y lo guardará solo en `sessionStorage`.
 
 ---
 
@@ -211,7 +228,7 @@ Ver `src/shared/events.ts`.
 
 ### Analytics Engine (detalle)
 
-Cada evento es un data point en `ship_fm_events`:
+Cada evento es un data point en `sudo_fm_events`:
 
 | Columna | Contenido |
 |---|---|
@@ -237,7 +254,7 @@ SELECT blob2 AS track,
        sumIf(_sample_interval * double1, blob1 = 'listen') / 3600 AS hours,
        sumIf(_sample_interval, blob1 = 'skip_30') AS skips_30,
        sumIf(_sample_interval, blob1 = 'complete') AS completions
-FROM ship_fm_events
+FROM sudo_fm_events
 WHERE timestamp > NOW() - INTERVAL '7' DAY
 GROUP BY track ORDER BY hours DESC
 FORMAT JSON"
@@ -247,16 +264,16 @@ FORMAT JSON"
 -- Escucha por día
 SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day,
        SUM(_sample_interval * double1) / 3600 AS hours
-FROM ship_fm_events WHERE blob1 = 'listen' AND timestamp > NOW() - INTERVAL '30' DAY
+FROM sudo_fm_events WHERE blob1 = 'listen' AND timestamp > NOW() - INTERVAL '30' DAY
 GROUP BY day ORDER BY day
 
 -- Sesiones distintas por canción (aprox.)
 SELECT blob2 AS track, COUNT(DISTINCT blob3) AS sessions
-FROM ship_fm_events WHERE blob1 = 'start' AND timestamp > NOW() - INTERVAL '30' DAY
+FROM sudo_fm_events WHERE blob1 = 'start' AND timestamp > NOW() - INTERVAL '30' DAY
 GROUP BY track
 
 -- Recorrido de una sesión
-SELECT timestamp, blob1, blob2, double1 FROM ship_fm_events
+SELECT timestamp, blob1, blob2, double1 FROM sudo_fm_events
 WHERE blob3 = '<session-id>' ORDER BY timestamp
 ```
 
@@ -285,7 +302,7 @@ Todo vive en `src/shared/ranking.ts` (puro y testeado) y todos los parámetros e
    - **80 % explotación**: softmax sobre `score + bonus de novedad` (temperatura 0.1: +0.1 de score ≈ 2,7× más probabilidad). Favorece lo bueno sin que una canción acapare la antena.
    - **20 % exploración**: elige entre canciones con < 30 reproducciones, ponderando por `1/√(1+n)`.
    - **Bonus de novedad**: +0.10 que se reduce a la mitad cada 7 días.
-   - Nunca repite ninguna de las **últimas 5** canciones de la sesión (con catálogos pequeños relaja la regla en lugar de quedarse en silencio).
+   - Una canción no vuelve hasta que ha sonado el **75 % del canal** (`recentShare`), aunque cierres la pestaña. El 25 % restante es el margen del que elige el ranking. Con catálogos pequeños relaja la regla en lugar de quedarse en silencio.
    - Una canción que tuvo suerte al principio vuelve a la media en cuanto acumula datos. Las que se saltan de forma sistemática caen a pocos puntos porcentuales de cuota, pero nunca a cero.
 3. **Retirada (`assessTrack`)**: nunca borra nada. Marca `candidateForRetirement` (estado `RETIRE?`) solo si se cumplen **todas** estas condiciones:
    - ≥ 150 reproducciones y ≥ 21 días en antena;
@@ -298,13 +315,31 @@ Todo vive en `src/shared/ranking.ts` (puro y testeado) y todos los parámetros e
 
 ## Reproductor
 
-- Un único `<audio>` creado **fuera de React** (`src/client/player/radio.ts`): los re-renders no pueden reiniciarlo. React se suscribe con `useSyncExternalStore`, y solo la barra de progreso se re-renderiza con `timeupdate`.
-- `preload="metadata"`. El siguiente MP3 solo se precarga cuando quedan ≤ 20 s de la canción actual. La siguiente elección se pide a `/api/next` por adelantado, así que “siguiente” es instantáneo.
-- Al acabar una canción pasa sola a la siguiente; si un MP3 falla, salta a otra (y se detiene tras 3 errores seguidos).
+- El audio vive **fuera de React** (`src/client/player/radio.ts`): los re-renders no pueden reiniciarlo. React se suscribe con `useSyncExternalStore`, y solo la barra de progreso se re-renderiza con `timeupdate`.
+- `preload="metadata"`. El siguiente audio solo se precarga cuando quedan ≤ 20 s de la canción actual. La siguiente elección se pide a `/api/next` por adelantado, así que “siguiente” es instantáneo.
+- Las canciones se funden entre sí: 1,2 s al cambiar a mano y 2,5 s al llegar al final (`FADE_SKIP_S` y `FADE_END_S`). Lo hacen tres `<audio>` que se turnan (`src/client/player/decks.ts`). En iOS no hay fundido, porque no deja cambiar el volumen desde la web.
+- Al acabar una canción pasa sola a la siguiente; si un audio falla, salta a otra (y se detiene tras 3 errores seguidos).
 - Recuerda volumen y mute (`localStorage`), y la última canción con su posición si fue hace < 6 h.
 - Media Session API: título, artwork y controles del sistema. El título de la pestaña muestra la canción actual.
-- `/?track=<id>` deja esa canción preparada. Nunca hay autoplay: respeta las políticas del navegador.
+- `/?track=<id>` deja esa canción preparada y `/?canal=<canal>` sintoniza un canal. No hay autoplay al entrar: solo suena sin otro clic si vienes de una página de la propia web y has elegido ahí un canal o una canción, o si pulsaste antes de que cargara el JavaScript.
 - Atajos: `Space` play/pause · `←`/`→` anterior/siguiente · `L` like · `M` mute. No se activan mientras escribes; las flechas no se interceptan en los sliders, ni `Space` en un botón enfocado con teclado.
+
+## SEO y páginas
+
+Además de la radio hay páginas de HTML sin JavaScript: una por canal (`/lofi-para-estudiar`, `/lofi-para-programar`, `/lofi-con-lluvia`, `/lofi-de-noche`), `/canciones` con todo el catálogo y sus créditos, y `404.html`.
+
+- Títulos, descripciones y textos: `src/shared/pages.ts`. Los tests comprueban que caben en un resultado de búsqueda y que no se repiten. Las direcciones están en `src/shared/site.ts`.
+- `src/shared/seo.ts` genera las etiquetas `<head>`, los datos estructurados, `sitemap.xml` y `llms.txt`.
+- Cada página nueva necesita dos imágenes: `public/og/<slug>.png` (1200×630) y `public/covers/<slug>.webp` (480×270).
+- El título de la pestaña solo cambia cuando suena música. Hasta entonces es el de la página, que es el que leen los buscadores.
+
+## Rendimiento
+
+- El build deja la pantalla de inicio dentro de `index.html` (`src/client/pages/HomeShell.tsx`) con los estilos incluidos, y React la hidrata. Tiene que coincidir con el primer render de `RadioApp`: si no, React la descarta y el LCP empeora.
+- Los estilos van en línea y la CSP los permite por hash. Lo calcula `vite/site-plugin.ts` en cada build.
+- El catálogo viaja comprimido por columnas (`src/shared/catalogCodec.ts`) y en su propio archivo, igual que React, para que un cambio no invalide la caché del resto.
+- La escena se dibuja a 12 FPS y el bucle duerme entre fotogramas.
+- Las fuentes son subconjuntos latinos de [Geist](https://github.com/vercel/geist-font), hechos con `subset-font`: Geist Mono fija en peso 400 y Geist Pixel Square. Se cachean un año, así que cambia el nombre del archivo si las regeneras.
 
 ## Privacidad: qué se registra exactamente
 
@@ -314,7 +349,7 @@ Todo vive en `src/shared/ranking.ts` (puro y testeado) y todos los parámetros e
 | `session_id` | `sessionStorage` y Analytics Engine | Aleatorio por pestaña, caduca a los 30 min de inactividad. No identifica a nadie. |
 | Id de oyente | `localStorage` del navegador | Aleatorio. Solo se envía para likes. |
 | `listener_hash` | D1 (`track_likes`) | HMAC del id de oyente con un secret. El id en claro nunca se guarda. |
-| Volumen, mute, última canción | `localStorage` | No sale del navegador. |
+| Volumen, mute, última canción e historial de pistas sonadas | `localStorage` | No sale del navegador. |
 
 **No** se guarda: IP, user agent, país, cookies, fingerprint, email, nombre ni identificadores publicitarios. No hay analítica de terceros. El footer de la web incluye un resumen de esto.
 
@@ -329,32 +364,35 @@ Todo vive en `src/shared/ranking.ts` (puro y testeado) y todos los parámetros e
 | `DELETE /api/like/:trackId` | Unlike idempotente |
 | `GET /api/admin/stats` | Informe completo para `/admin` (Access, token o bypass local) |
 
-## Audio > 25 MiB: mover a R2
+## Audio en R2
 
-Workers Static Assets admite archivos de hasta **25 MiB**, de sobra para MP3 de 3–5 min a 192–320 kbps. `add-track` y el build fallan si un archivo lo supera. Si algún día lo necesitas, sin cambiar la arquitectura:
+En producción las canciones salen del bucket `sudo-fm-audio`, conectado a `audio.sudo.fm`. R2 admite peticiones `Range` y Static Assets no: sin ellas, para saltar a una parte sin descargar hay que esperar a que llegue. Además, así el despliegue no carga con 1,4 GB de audio.
 
-1. `bun run wrangler r2 bucket create ship-fm-audio` y sube `audio/*` (`bun run wrangler r2 object put ship-fm-audio/<archivo> --file audio/<archivo> --remote`).
-2. Elige cómo servirlo:
-   - **Dominio público del bucket** (p. ej. `audio.ship.fm`): construye con `AUDIO_BASE_URL=https://audio.ship.fm/ SKIP_AUDIO_COPY=1 bun run deploy` y añade ese origen a `media-src` en `public/_headers`.
-   - **Desde el Worker** (mismo origen): añade el binding `r2_buckets` y `"/audio/*"` a `run_worker_first`, y en `src/worker/app.ts` sirve `env.AUDIO.get(key, { range: request.headers })` devolviendo `206` con `Content-Range`.
-3. El catálogo, el cliente, el ranking y la analítica no cambian: `file` sigue siendo el nombre del objeto.
+- `bun run deploy` sube primero las canciones aprobadas y activas que falten en el bucket (`scripts/upload-audio.ts`) y construye con `AUDIO_BASE_URL=https://audio.sudo.fm/` y `SKIP_AUDIO_COPY=1`. Para subirlas sin desplegar: `bun run upload-audio`.
+- En local (`dev`, `build` y `preview`) el audio sale de `audio/`, sin tocar R2. En un clon nuevo esa carpeta está vacía: descarga las canciones del bucket o construye con `SKIP_AUDIO_COPY=1`.
+- El bucket tiene una política CORS que solo permite `https://sudo.fm`. Los `<audio>` usan `crossOrigin`, así que desde otro dominio no suena nada.
+- La zona tiene una Cache Rule para `audio.sudo.fm`, porque Cloudflare no cachea `.m4a` por defecto. Cada objeto lleva `Cache-Control` de un año: su nombre incluye el hash, así que nunca cambia.
+- `media-src`, en `public/_headers`, incluye `https://audio.sudo.fm`.
+- Nada borra canciones del bucket: si retiras una, deja de sonar, pero su archivo sigue ahí.
 
 ## Estructura
 
 ```
 catalog/tracks.json        catálogo (fuente de verdad)
-audio/                     MP3 (solo se despliegan los aprobados y activos)
+audio/                     AAC en .m4a, fuera de Git (a R2 solo van los aprobados y activos)
 migrations/                esquema D1
 scripts/tracks.ts          add-track / approve-track / tracks list|activate|deactivate|reject
 scripts/suno.ts            modo tanda: suno:batch / suno:import / suno queue|page|clear
 scripts/dev-setup.ts       .dev.vars + migraciones locales antes de `bun run dev`
 scripts/d1-migrate.ts      migraciones D1 con cf (lee el id de cloudflare.config.ts)
 vite/catalog-plugin.ts     virtual:catalog, copia de audio aprobado y servidor /audio en dev
+vite/site-plugin.ts        HTML prerenderizado, páginas, sitemap y CSP
 src/shared/                lógica pura compartida: catálogo, eventos, ranking, tags, informe, tandas de Suno
 src/worker/                API (Worker): D1, Analytics Engine, likes, auth de admin
-src/client/player/         <audio> estable, cola, Media Session
+src/client/player/         audio y fundidos, cola, Media Session
 src/client/analytics/      PlayTracker (puro) + envío por lotes
 src/client/radio/          UI pública
+src/client/pages/          páginas sin JavaScript (solo se ejecutan en el build)
 src/client/admin/          panel /admin (chunk lazy)
 test/d1.ts                 D1 sobre node:sqlite para los tests de la API
 ```
