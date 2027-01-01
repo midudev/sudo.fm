@@ -11,12 +11,16 @@ export const isPlayable = (track: Track): boolean =>
 export const toPublicTrack = (track: Track, audioBase = '/audio/'): PublicTrack => ({
   id: track.id,
   title: track.title,
+  ...(track.artist === undefined ? {} : { artist: track.artist }),
   src: `${audioBase}${track.file}`,
   duration: track.duration,
   createdAt: track.createdAt,
   genres: track.genres,
   moods: track.moods,
   ...(track.bpm === undefined ? {} : { bpm: track.bpm }),
+  ...(track.license === undefined ? {} : { license: track.license }),
+  ...(track.licenseUrl === undefined ? {} : { licenseUrl: track.licenseUrl }),
+  ...(track.sourceUrl === undefined ? {} : { sourceUrl: track.sourceUrl }),
 })
 
 export const slugify = (input: string): string =>
@@ -86,8 +90,8 @@ export const parseCatalog = (data: unknown): Track[] => {
     if (!isStringArray(t.genres)) problems.push(`${label}: genres must be an array of kebab-case tags`)
     if (!isStringArray(t.moods)) problems.push(`${label}: moods must be an array of kebab-case tags`)
     if (t.bpm !== undefined && (typeof t.bpm !== 'number' || t.bpm < 30 || t.bpm > 250)) problems.push(`${label}: bpm must be a number between 30 and 250`)
-    if (t.source !== 'suno') problems.push(`${label}: source must be "suno"`)
-    for (const key of ['sunoUrl', 'sunoPlan', 'preset', 'prompt', 'rightsNotes', 'approvedAt'] as const) {
+    if (t.source !== 'suno' && t.source !== 'cc-by' && t.source !== 'cc0') problems.push(`${label}: source must be "suno", "cc-by" or "cc0"`)
+    for (const key of ['artist', 'sourceUrl', 'license', 'licenseUrl', 'sunoUrl', 'sunoPlan', 'preset', 'prompt', 'rightsNotes', 'approvedAt'] as const) {
       if (t[key] !== undefined && !isString(t[key])) problems.push(`${label}: ${key} must be a string`)
     }
     if (t.preset !== undefined && isString(t.preset) && !TRACK_ID_PATTERN.test(t.preset)) problems.push(`${label}: preset must be a kebab-case id`)

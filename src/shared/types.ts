@@ -1,4 +1,5 @@
 export type RightsStatus = 'pending' | 'approved'
+export type TrackSource = 'suno' | 'cc-by' | 'cc0'
 
 /**
  * A track as stored in `catalog/tracks.json` (the source of truth, versioned in Git).
@@ -8,7 +9,9 @@ export interface Track {
   /** Stable slug. Never changes once created, even if the title does. */
   id: string
   title: string
-  /** File name inside `audio/` (e.g. `night-shift.3f9a2c1d.mp3`). */
+  /** Performing artist or creator name (shown for CC-BY attribution and credits). */
+  artist?: string
+  /** File name inside `audio/` (e.g. `night-shift.3f9a2c1d.m4a`). */
   file: string
   /** Seconds. */
   duration: number
@@ -19,7 +22,10 @@ export interface Track {
   bpm?: number
 
   // Provenance
-  source: 'suno'
+  source: TrackSource
+  sourceUrl?: string
+  license?: string
+  licenseUrl?: string
   sunoUrl?: string
   /** Suno plan used when the track was generated (rights depend on it). */
   sunoPlan?: string
@@ -40,12 +46,16 @@ export interface Track {
 export interface PublicTrack {
   id: string
   title: string
+  artist?: string
   src: string
   duration: number
   createdAt: string
   genres: string[]
   moods: string[]
   bpm?: number
+  license?: string
+  licenseUrl?: string
+  sourceUrl?: string
 }
 
 /** Aggregated counters for a track (all-time or for a time window). */

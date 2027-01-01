@@ -11,7 +11,8 @@ import config from '../cloudflare.config.ts'
 const root = path.resolve(import.meta.dirname, '..')
 
 export function d1DatabaseId(): string | undefined {
-  const db = config.worker.env?.DB
+  const env = config.worker.env as Record<string, { type?: string; id?: string }> | undefined
+  const db = env?.DB
   return db && db.type === 'd1' ? db.id : undefined
 }
 
@@ -19,7 +20,7 @@ export function applyMigrations(args: string[] = []): void {
   const id = d1DatabaseId()
   if (!id) {
     throw new Error(
-      'The DB binding in cloudflare.config.ts has no id yet. Create the database (`cf d1 create --name ship-fm`) and set its id there.',
+      'The DB binding in cloudflare.config.ts has no id yet. Create the database (`cf d1 create --name sudo-fm`) and set its id there.',
     )
   }
   // Always the project's own cf, regardless of PATH or OS. Without a TTY on

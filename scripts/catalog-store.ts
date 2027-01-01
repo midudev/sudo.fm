@@ -1,6 +1,7 @@
 /** Reads and writes `catalog/tracks.json` and `audio/`. Shared by the catalog CLIs. */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { rmSync } from 'node:fs'
 import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { AUDIO_FILE_PATTERN, parseCatalog, slugify, uniqueSlug } from '../src/shared/catalog.ts'
@@ -54,28 +55,56 @@ const hasBin = (bin: string) => {
 export const hasFfmpeg = () => hasBin('ffmpeg')
 export const hasSilice = () => hasBin('silice')
 
-/** Same command for both: silice (macOS on Apple silicon) is faster, ffmpeg is the fallback. */
-const normalizeAudio = (source: string, target: string) => {
-  const args = ['-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '44100', '-b:a', '192k', '-map_metadata', '-1', target]
-  if (hasSilice()) {
+const QUIET = ['-hide_banner', '-loglevel', 'error', '-y']
+
+/**
+ * Encodes `source` as AAC-LC at ~128 kbps in an .m4a: a third smaller than a
+ * 192 kbps MP3, sounds practically the same and plays in every browser. (Opus
+ * saves a bit more, but Safari misreads its duration in Ogg and iOS only plays
+ * it since 17.5 in WebM.) Cover art and tags are dropped, and the index goes
+ * first so playback starts without reading the whole file.
+ *
+ * silice (macOS on Apple silicon) writes the .m4a because it splits the audio in
+ * ~1 s chunks. ffmpeg makes them of up to 1 MB, and Safari waits for a whole
+ * chunk before it plays: almost 4 s on a slow connection. So ffmpeg only decodes
+ * what silice cannot read, and writes the final file when there is no silice.
+ */
+export const encodeAudio = (source: string, target: string, { normalize }: { normalize: boolean }) => {
+  if (!hasSilice() && !hasFfmpeg()) throw new CliError('Encoding audio needs silice or ffmpeg installed (brew install ffmpeg)')
+  const encode = (bin: string, input: string) => {
+    const loudness = normalize ? ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11'] : []
+    execFileSync(bin, [...QUIET, '-i', input, '-vn', ...loudness, '-ar', '44100', '-c:a', 'aac_at', '-b:a', '128k', '-map_metadata', '-1', '-movflags', '+faststart', target])
+  }
+  if (!hasSilice()) return encode('ffmpeg', source)
+  try {
+    encode('silice', source)
+  } catch (error) {
+    if (!hasFfmpeg()) throw error
+    console.warn('silice could not read the file, decoding it with ffmpeg first')
+    const wav = `${target}.wav`
     try {
-      execFileSync('silice', args)
-      return
-    } catch (error) {
-      if (!hasFfmpeg()) throw error
-      console.warn('silice could not normalize the file, trying ffmpeg')
+      execFileSync('ffmpeg', [...QUIET, '-i', source, '-vn', '-c:a', 'pcm_s24le', wav])
+      encode('silice', wav)
+    } finally {
+      rmSync(wav, { force: true })
     }
   }
-  execFileSync('ffmpeg', args)
 }
 
 export const formatDuration = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`
 
 export interface NewTrack {
   title: string
+  artist?: string | undefined
   genres: string[]
   moods: string[]
   bpm?: number | undefined
+  source?: Track['source'] | undefined
+  sourceUrl?: string | undefined
+  license?: string | undefined
+  licenseUrl?: string | undefined
+  /** Where the rights come from: credit line, album, changes made to the audio. */
+  notes?: string | undefined
   sunoUrl?: string | undefined
   plan?: string | undefined
   preset?: string | undefined
@@ -87,12 +116,13 @@ export interface NewTrack {
 }
 
 /**
- * Copies (or moves / normalizes) `source` into `audio/<id>.<hash>.<ext>` and
- * appends it to the catalog as `pending`.
+ * Encodes `source` into `audio/<id>.<hash>.m4a` and appends it to the catalog as
+ * `pending`. An .m4a that needs no normalizing is copied as is: encoding it
+ * again would only lose quality.
  */
 export const addTrack = async (source: string, meta: NewTrack, options: { normalize: boolean; move: boolean }) => {
   const ext = path.extname(source).toLowerCase()
-  if (!AUDIO_EXTENSIONS.has(ext)) throw new CliError(`Unsupported format "${ext}". Use .mp3 (recommended), .m4a or .ogg.`)
+  if (!AUDIO_EXTENSIONS.has(ext)) throw new CliError(`Unsupported format "${ext}". Use .mp3, .m4a or .ogg.`)
   const catalog = await readCatalog()
   const hash = await contentHash(source)
   const duplicate = findDuplicate(catalog, hash)
@@ -104,13 +134,12 @@ export const addTrack = async (source: string, meta: NewTrack, options: { normal
 
   // The hash makes audio URLs immutable.
   await mkdir(AUDIO_DIR, { recursive: true })
-  if (options.normalize && !hasSilice() && !hasFfmpeg()) throw new CliError('--normalize needs silice or ffmpeg installed (brew install ffmpeg)')
-  const file = `${id}.${hash}${options.normalize ? '.mp3' : ext}`
+  const file = `${id}.${hash}.m4a`
   if (!AUDIO_FILE_PATTERN.test(file)) throw new CliError(`Generated file name "${file}" is invalid`)
   const target = path.join(AUDIO_DIR, file)
 
-  if (options.normalize) {
-    normalizeAudio(source, target)
+  if (options.normalize || ext !== '.m4a') {
+    encodeAudio(source, target, { normalize: options.normalize })
     if (options.move) await rm(source)
   } else if (options.move) {
     await rename(source, target).catch(async () => {
@@ -136,19 +165,24 @@ export const addTrack = async (source: string, meta: NewTrack, options: { normal
   const track: Track = {
     id,
     title: meta.title,
+    ...(meta.artist ? { artist: meta.artist } : {}),
     file,
     duration: Math.round(duration * 10) / 10,
     createdAt: new Date().toISOString(),
     genres: meta.genres,
     moods: meta.moods,
     ...(meta.bpm === undefined ? {} : { bpm: meta.bpm }),
-    source: 'suno',
+    source: meta.source ?? 'suno',
+    ...(meta.sourceUrl ? { sourceUrl: meta.sourceUrl } : {}),
+    ...(meta.license ? { license: meta.license } : {}),
+    ...(meta.licenseUrl ? { licenseUrl: meta.licenseUrl } : {}),
     ...(meta.sunoUrl ? { sunoUrl: meta.sunoUrl } : {}),
     ...(meta.plan ? { sunoPlan: meta.plan } : {}),
     ...(meta.preset ? { preset: meta.preset } : {}),
     ...(meta.prompt ? { prompt: meta.prompt.trim() } : {}),
     // Never assume rights: a human approves each track explicitly.
     rightsStatus: 'pending',
+    ...(meta.notes ? { rightsNotes: meta.notes } : {}),
     active: true,
   }
 

@@ -39,9 +39,15 @@ const add = async (args: string[]) => {
     allowPositionals: true,
     options: {
       title: { type: 'string' },
+      artist: { type: 'string' },
       genres: { type: 'string' },
       moods: { type: 'string' },
       bpm: { type: 'string' },
+      source: { type: 'string' },
+      'source-url': { type: 'string' },
+      license: { type: 'string' },
+      'license-url': { type: 'string' },
+      notes: { type: 'string' },
       suno: { type: 'string' },
       preset: { type: 'string' },
       plan: { type: 'string' },
@@ -64,12 +70,15 @@ const add = async (args: string[]) => {
   console.log(c.bold(`\n＋ ${path.basename(source)}\n`))
 
   const title = (values.title ?? (await ask('Title', titleFromFile(source)))).trim() || titleFromFile(source)
+  const artist = values.artist?.trim() || undefined
   const genres = normalizeTags((values.genres ?? (await ask(`Genres ${c.dim(`e.g. ${SUGGESTED_GENRES.slice(0, 5).join(',')}`)}`))).split(','))
   const moods = normalizeTags((values.moods ?? (await ask(`Moods ${c.dim(`e.g. ${SUGGESTED_MOODS.slice(0, 4).join(',')}`)}`))).split(','))
   const bpmRaw = values.bpm ?? (await ask('BPM (optional)'))
-  const sunoUrl = (values.suno ?? (await ask('Suno URL (optional)'))).trim()
+  const sourceKind = (values.source ?? 'suno') as Track['source']
+  if (sourceKind !== 'suno' && sourceKind !== 'cc-by' && sourceKind !== 'cc0') throw new CliError(`Invalid source "${sourceKind}" (use suno, cc-by or cc0)`)
+  const sunoUrl = sourceKind === 'suno' ? (values.suno ?? (await ask('Suno URL (optional)'))).trim() : ''
   const preset = values.preset ? slugify(values.preset) : ''
-  const plan = (values.plan ?? (await ask('Suno plan when generated (optional, e.g. pro/premier)'))).trim().toLowerCase()
+  const plan = sourceKind === 'suno' ? (values.plan ?? (await ask('Suno plan when generated (optional, e.g. pro/premier)'))).trim().toLowerCase() : ''
 
   const bpm = bpmRaw ? Number(bpmRaw) : undefined
   if (bpm !== undefined && !(bpm >= 30 && bpm <= 250)) throw new CliError(`Invalid BPM "${bpmRaw}"`)
@@ -79,7 +88,24 @@ const add = async (args: string[]) => {
   if (values.normalize) console.log(c.dim('  normalizing loudness to -16 LUFS…'))
   const { track, size } = await addTrack(
     source,
-    { title, genres, moods, bpm, sunoUrl, plan, preset, prompt: values.prompt, id: values.id, duration: values.duration ? Number(values.duration) : undefined },
+    {
+      title,
+      artist,
+      genres,
+      moods,
+      bpm,
+      source: sourceKind,
+      sourceUrl: values['source-url']?.trim(),
+      license: values.license?.trim(),
+      licenseUrl: values['license-url']?.trim(),
+      notes: values.notes?.trim(),
+      sunoUrl,
+      plan,
+      preset,
+      prompt: values.prompt,
+      id: values.id,
+      duration: values.duration ? Number(values.duration) : undefined,
+    },
     { normalize: values.normalize, move: values.move },
   )
   const { id, file } = track
@@ -178,10 +204,11 @@ const list = async () => {
   console.log(c.dim(`\n${catalog.length} tracks · ${playable} on air`))
 }
 
-const HELP = `ship.fm catalog
+const HELP = `sudo.fm catalog
 
   pnpm add-track <file> [--title] [--genres a,b] [--moods a,b] [--bpm n] [--suno url]
                         [--preset id] [--plan pro] [--prompt "…"] [--id slug]
+                        [--source cc-by|cc0] [--artist] [--source-url] [--license] [--license-url] [--notes "…"]
                         [--move] [--normalize] [--duration seconds]
   pnpm approve-track <id> [--notes "…"] [--yes]
   pnpm tracks list

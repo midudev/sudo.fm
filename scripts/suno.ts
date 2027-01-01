@@ -234,7 +234,7 @@ const clearQueue = async () => {
   console.log(`  ${c.green('✓')} dropped ${queue.length - kept.length} open orders`)
 }
 
-const HELP = `ship.fm · Suno batch mode
+const HELP = `sudo.fm · Suno batch mode
 
   pnpm suno:batch [count] [--presets a,b] [--seed n] [--no-open]
       plan <count> songs (default 10) and open a page with copy buttons

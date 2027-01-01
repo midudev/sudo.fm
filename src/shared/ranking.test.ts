@@ -151,14 +151,19 @@ describe('newTrackBonus', () => {
 describe('eligibleCandidates', () => {
   const tracks = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ id }))
 
-  it('never returns the current track or the last 5 of the session', () => {
+  it('never returns the current track or the latest 75 % of the pool', () => {
     const ids = eligibleCandidates(tracks, { current: 'g', recent: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }).map((t) => t.id)
     expect(ids).toEqual(['a', 'b'])
   })
 
-  it('only looks at the last 5 recent tracks', () => {
+  it('lets the oldest plays come back', () => {
     const ids = eligibleCandidates(tracks, { current: 'g', recent: ['a', 'b', 'c', 'd', 'e', 'f'] }).map((t) => t.id)
     expect(ids).toEqual(['a'])
+  })
+
+  it('ignores plays from other channels', () => {
+    const ids = eligibleCandidates(tracks, { current: 'x', recent: ['a', 'b', 'v', 'w', 'x', 'y', 'z'] }).map((t) => t.id)
+    expect(ids).toEqual(['c', 'd', 'e', 'f', 'g'])
   })
 
   it('relaxes the recent rule for tiny catalogs but still avoids the current track', () => {
@@ -182,7 +187,17 @@ describe('pickNextTrack', () => {
     expect(pickNextTrack([])).toBeNull()
   })
 
-  it('never picks one of the last 5 tracks of the session', () => {
+  it('plays 75 % of a large catalog before repeating anything', () => {
+    const candidates = Array.from({ length: 200 }, (_, i) => candidate(`t${i}`, i < 5 ? played(500, 0.95, { completions: 450, likes: 80 }) : played(100, 0.5)))
+    const recent: string[] = []
+    for (let n = 0; n < 600; n++) {
+      const { id } = pickNextTrack(candidates, { current: recent.at(-1) ?? null, recent })!
+      expect(recent.slice(-150)).not.toContain(id)
+      recent.push(id)
+    }
+  })
+
+  it('never picks one of the tracks just played', () => {
     const candidates = 'abcdefghij'.split('').map((id) => candidate(id, played(100, 0.7)))
     const recent = ['a', 'b', 'c', 'd', 'e']
     const { counts } = countPicks(candidates, 2000, { recent, current: 'e' })

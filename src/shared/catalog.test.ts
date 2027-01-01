@@ -26,15 +26,29 @@ describe('isPlayable', () => {
 
 describe('toPublicTrack', () => {
   it('only exposes public fields', () => {
-    const pub = toPublicTrack(track({ sunoUrl: 'https://suno.com/song/x', rightsNotes: 'private', prompt: 'secret sauce' }))
+    const pub = toPublicTrack(
+      track({
+        artist: 'Purrple Cat',
+        license: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        sourceUrl: 'https://lofi.free/',
+        sunoUrl: 'https://suno.com/song/x',
+        rightsNotes: 'private',
+        prompt: 'secret sauce',
+      }),
+    )
     expect(pub).toEqual({
       id: 'night-shift',
       title: 'Night Shift',
+      artist: 'Purrple Cat',
       src: '/audio/night-shift.3f9a2c1d.mp3',
       duration: 184.2,
       createdAt: '2026-10-01T22:00:00.000Z',
       genres: ['lofi', 'jazz-hop'],
       moods: ['late-night'],
+      license: 'CC BY 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      sourceUrl: 'https://lofi.free/',
     })
   })
 })

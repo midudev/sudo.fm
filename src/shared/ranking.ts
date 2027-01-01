@@ -16,7 +16,7 @@
  *    - with probability `explorationRate` (20 %) it explores: it prefers tracks
  *      with few samples, so new tracks get a fair chance to prove themselves.
  *    New tracks also get a small bonus that halves every `newTrackHalfLifeDays`.
- *    The last `recentWindow` tracks of the session are never repeated.
+ *    A track never comes back until `recentShare` of the channel has played.
  *
  * 3. assessTrack() labels tracks for the admin panel and flags
  *    `candidateForRetirement` only with a large sample and consistently poor
@@ -60,7 +60,11 @@ export interface RankingConfig {
   temperature: number
   newTrackBonus: number
   newTrackHalfLifeDays: number
-  recentWindow: number
+  /**
+   * Share of the channel that must play before a track can come back. The rest
+   * is what the ranking chooses from: at 1 every track would play equally often.
+   */
+  recentShare: number
   /** Below this many starts a track is still LEARNING and part of the exploration pool. */
   learningStarts: number
   newTrackDays: number
@@ -103,7 +107,7 @@ export const DEFAULT_RANKING_CONFIG: RankingConfig = {
   temperature: 0.1,
   newTrackBonus: 0.1,
   newTrackHalfLifeDays: 7,
-  recentWindow: 5,
+  recentShare: 0.75,
   learningStarts: 30,
   newTrackDays: 7,
   status: { greatMargin: 0.05, watchMargin: -0.04 },
@@ -228,7 +232,7 @@ export interface Candidate {
 
 export interface PickOptions {
   current?: string | null
-  /** Track ids played in this session, oldest first. */
+  /** Track ids this listener has played, oldest first. */
   recent?: readonly string[]
   /** Tracks that must never be picked (e.g. failed to load). */
   exclude?: readonly string[]
@@ -244,22 +248,25 @@ export interface PickResult {
 }
 
 /**
- * Candidates allowed right now: never the current track nor the last
- * `recentWindow` of the session. With a tiny catalog the recent rule is
- * relaxed first, then the current-track rule, so the radio never goes silent.
+ * Candidates allowed right now: never the current track nor the latest ones
+ * played, up to `recentShare` of the pool. With a tiny catalog the recent rule
+ * is relaxed first, then the current-track rule, so the radio never goes silent.
  */
 export const eligibleCandidates = <T extends { id: string }>(
   candidates: readonly T[],
-  { current = null, recent = [], exclude = [], recentWindow = DEFAULT_RANKING_CONFIG.recentWindow }: {
+  { current = null, recent = [], exclude = [], recentShare = DEFAULT_RANKING_CONFIG.recentShare }: {
     current?: string | null
     recent?: readonly string[]
     exclude?: readonly string[]
-    recentWindow?: number
+    recentShare?: number
   },
 ): T[] => {
   const excluded = new Set(exclude)
   const pool = candidates.filter((c) => !excluded.has(c.id))
-  const blocked = new Set(recent.slice(-recentWindow))
+  // Plays from other channels must not use up this channel's window.
+  const inPool = new Set(pool.map((c) => c.id))
+  const played = recent.filter((id) => inPool.has(id))
+  const blocked = new Set(played.slice(Math.max(0, played.length - Math.floor(pool.length * recentShare))))
   const fresh = pool.filter((c) => c.id !== current && !blocked.has(c.id))
   if (fresh.length > 0) return fresh
   const notCurrent = pool.filter((c) => c.id !== current)
@@ -290,7 +297,7 @@ export const pickNextTrack = (candidates: readonly Candidate[], options: PickOpt
     current: options.current ?? null,
     recent: options.recent ?? [],
     exclude: options.exclude ?? [],
-    recentWindow: config.recentWindow,
+    recentShare: config.recentShare,
   })
   if (eligible.length === 0) return null
   if (eligible.length === 1) return { id: eligible[0]!.id, mode: 'exploit' }

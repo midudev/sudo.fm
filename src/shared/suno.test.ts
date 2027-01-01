@@ -19,7 +19,7 @@ import {
 const occurrences = (text: string, phrase: string) => text.split(phrase).length - 1
 
 describe('SUNO_PRESETS', () => {
-  it.each(SUNO_PRESETS.map((p) => [p.id, p] as const))('%s keeps the ship.fm identity and is variable', (_id, preset) => {
+  it.each(SUNO_PRESETS.map((p) => [p.id, p] as const))('%s keeps the sudo.fm identity and is variable', (_id, preset) => {
     expect(preset.id).toMatch(TRACK_ID_PATTERN)
     expect(preset.prompt).toMatch(/^Instrumental /)
     expect(preset.prompt).toContain('no vocals')

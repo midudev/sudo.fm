@@ -31,4 +31,8 @@ pnpm-debug.log*
 node_modules/.tmp/
 .cloudflare/
 
+# songs: they live in R2 (see README, "Audio en R2")
+audio/*
+!audio/.gitkeep
+
 /.playwright-mcp/
