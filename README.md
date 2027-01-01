@@ -74,3 +74,14 @@ Cada push a `main` publica la web, siempre que pasen los tipos, el lint y los te
 - **Canciones:** son de sus artistas, con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). El autor, el origen y los cambios de cada una están en `catalog/tracks.json`, y la web los acredita en `/canciones`. Los archivos no están en este repositorio.
 - **Sonidos de ambiente:** autores y licencias en [`public/ambience/CREDITS.md`](./public/ambience/CREDITS.md).
 - **Fuentes:** Geist, con licencia [SIL OFL 1.1](./public/fonts/LICENSE.txt).
+
+## Licencia
+
+Copyright © 2026-2027 Miguel Ángel Durán (midudev).
+
+El código es software libre con licencia [GNU AGPL 3.0](./LICENSE). Puedes usarlo, estudiarlo, modificarlo y compartirlo. Si distribuyes una versión modificada o la ofreces por internet, tienes que publicar su código con la misma licencia.
+
+La licencia del código no incluye:
+
+- **Canciones, sonidos y fuentes:** mantienen las licencias indicadas arriba.
+- **Nombre:** si publicas tu propia versión, usa otro nombre y otro dominio que no se confundan con sudo.fm.
