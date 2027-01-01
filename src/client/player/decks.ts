@@ -14,6 +14,8 @@ interface Deck {
   target: 0 | 1
   /** Length of a whole fade. */
   seconds: number
+  /** It comes out of silence, not out of another track. */
+  alone: boolean
   /** File buffered here and not played yet. */
   cued: string | null
 }
@@ -26,6 +28,8 @@ interface Options {
 // Two can overlap, and the third catches somebody skipping quickly.
 const DECK_COUNT = 3
 const STEP_MS = 40
+/** Some browsers freeze the page while they open the audio output. A fade in from silence waits for them instead of jumping. */
+const MAX_ALONE_STEP_S = 0.2
 
 export const createDecks = ({ createAudio, canFade }: Options) => {
   const decks = Array.from({ length: DECK_COUNT }, (): Deck => {
@@ -33,7 +37,7 @@ export const createDecks = ({ createAudio, canFade }: Options) => {
     audio.crossOrigin = 'anonymous'
     // Not even the metadata: over HTTP/2 the browser lets most of the file in before it stops.
     audio.preload = 'none'
-    return { audio, level: 0, target: 0, seconds: 1, cued: null }
+    return { audio, level: 0, target: 0, seconds: 1, alone: false, cued: null }
   })
   let active = decks[0]!
   let volume = 1
@@ -41,9 +45,13 @@ export const createDecks = ({ createAudio, canFade }: Options) => {
   let timer: ReturnType<typeof setInterval> | undefined
   let steppedAt = 0
 
-  /** Equal power: two different tracks keep the same loudness while they cross. */
-  const apply = ({ audio, level }: Deck) => {
-    audio.volume = volume * Math.sin((level * Math.PI) / 2)
+  /**
+   * Equal power: two different tracks keep the same loudness while they cross.
+   * That curve starts steep, so a track on its own uses its square, which also starts gently.
+   */
+  const apply = ({ audio, level, alone }: Deck) => {
+    const power = Math.sin((level * Math.PI) / 2)
+    audio.volume = volume * (alone ? power * power : power)
     audio.muted = muted
   }
 
@@ -69,7 +77,7 @@ export const createDecks = ({ createAudio, canFade }: Options) => {
     steppedAt = now
     for (const deck of decks) {
       if (!isMoving(deck)) continue
-      const change = elapsed / deck.seconds
+      const change = (deck.alone ? Math.min(elapsed, MAX_ALONE_STEP_S) : elapsed) / deck.seconds
       deck.level = deck.target === 1 ? Math.min(1, deck.level + change) : Math.max(0, deck.level - change)
       if (deck.level === 0) release(deck)
       else apply(deck)
@@ -126,6 +134,7 @@ export const createDecks = ({ createAudio, canFade }: Options) => {
     next.level = overlap ? 0 : 1
     next.target = overlap ? 0 : 1
     next.seconds = seconds
+    next.alone = false
     apply(next)
 
     if (!overlap) hush()
@@ -134,6 +143,16 @@ export const createDecks = ({ createAudio, canFade }: Options) => {
       old.seconds = seconds
       run()
     }
+  }
+
+  /** The active file will come out of silence, from its first sound on. */
+  const fadeIn = (seconds: number) => {
+    if (!canFade) return
+    active.level = 0
+    active.target = 0
+    active.seconds = seconds
+    active.alone = true
+    apply(active)
   }
 
   return {
@@ -155,6 +174,7 @@ export const createDecks = ({ createAudio, canFade }: Options) => {
     unlock: () => others().forEach(({ audio, cued }) => cued === null && audio.load()),
     cue,
     load,
+    fadeIn,
     hush,
   }
 }

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test'
 import { createDecks } from './decks.ts'
 
 class FakeAudio extends EventTarget {
@@ -70,6 +70,51 @@ describe('decks', () => {
   test('the first track starts at full volume', () => {
     const { start } = setup()
     expect(start('a.mp3').volume).toBeCloseTo(0.8)
+  })
+
+  test('a fade in comes out of silence, from the first sound on', () => {
+    const { decks, active } = setup()
+    decks.load('a.mp3', 0)
+    decks.fadeIn(2)
+    active().play()
+    wait(1000)
+    expect(active().volume).toBe(0)
+    active().sound()
+    wait(400)
+    expect(active().volume).toBeGreaterThan(0)
+    expect(active().volume).toBeLessThan(0.1)
+    wait(600)
+    expect(active().volume).toBeCloseTo(0.4, 1)
+    wait(1100)
+    expect(active().volume).toBeCloseTo(0.8)
+  })
+
+  test('a page that freezes does not make the fade in jump', () => {
+    const { decks, active } = setup()
+    decks.load('a.mp3', 0)
+    decks.fadeIn(2)
+    active().sound()
+    const frozen = performance.now() + 1000
+    const clock = spyOn(performance, 'now').mockImplementation(() => frozen)
+    wait(40)
+    clock.mockRestore()
+    expect(active().volume).toBeGreaterThan(0)
+    expect(active().volume).toBeLessThan(0.05)
+  })
+
+  test('pausing in the middle of a fade in does not lose it', () => {
+    const { decks, active } = setup()
+    decks.load('a.mp3', 0)
+    decks.fadeIn(2)
+    active().sound()
+    wait(1000)
+    active().pause()
+    const held = active().volume
+    wait(2000)
+    expect(active().volume).toBe(held)
+    active().sound()
+    wait(1100)
+    expect(active().volume).toBeCloseTo(0.8)
   })
 
   test('two tracks overlap and the old one lets go of its file', () => {
@@ -166,6 +211,8 @@ describe('decks', () => {
   test('without volume control one element plays everything', () => {
     const { decks, active, start } = setup(false)
     const a = start('a.mp3')
+    decks.fadeIn(1)
+    expect(a.volume).toBeCloseTo(0.8)
     decks.cue('b.mp3')
     decks.load('b.mp3', 1)
     expect(active()).toBe(a)

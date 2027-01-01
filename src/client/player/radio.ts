@@ -60,6 +60,8 @@ const MAX_CONSECUTIVE_ERRORS = 3
 /** Crossfade when somebody changes track, and when a track reaches its end. */
 const FADE_SKIP_S = 1.2
 const FADE_END_S = 2.5
+/** The first sound of the visit, while the lights come on. */
+const FADE_START_S = 3
 
 /** Position of the slider for somebody new: about 77 % of the gain. */
 const DEFAULT_VOLUME = 0.9
@@ -203,7 +205,10 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
       audio.src = track.src
     }
     const { started } = state.get()
-    if (!started) decks.unlock()
+    if (!started) {
+      decks.unlock()
+      decks.fadeIn(FADE_START_S)
+    }
     state.set({ status: 'loading', started: true })
     audio.play().catch((error: unknown) => {
       if (audio !== decks.active) return

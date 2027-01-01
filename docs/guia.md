@@ -106,7 +106,7 @@ Las cabeceras de seguridad de la web están en `public/_headers`.
 
 - El audio vive **fuera de la interfaz** (`src/client/player/radio.ts`): las actualizaciones del DOM no pueden reiniciarlo. La UI se suscribe con `watch()`, y solo la barra de progreso se actualiza con `timeupdate`.
 - Abrir la página no descarga música (`preload="none"`): con HTTP/2, pedir solo los metadatos ya traía hasta 2 MB. La canción empieza a cargarse con el primer gesto (mover el ratón, tocar o pulsar una tecla). El siguiente audio solo se precarga cuando quedan ≤ 20 s de la canción actual. La siguiente canción se elige en el navegador y por adelantado, así que “siguiente” es instantáneo.
-- Las canciones se funden entre sí: 1,2 s al cambiar a mano y 2,5 s al llegar al final (`FADE_SKIP_S` y `FADE_END_S`). Lo hacen tres `<audio>` que se turnan (`src/client/player/decks.ts`). En iOS no hay fundido, porque no deja cambiar el volumen desde la web.
+- Las canciones se funden entre sí: 1,2 s al cambiar a mano y 2,5 s al llegar al final (`FADE_SKIP_S` y `FADE_END_S`). Lo hacen tres `<audio>` que se turnan (`src/client/player/decks.ts`). La primera de la visita entra desde el silencio en 3 s (`FADE_START_S`). En iOS no hay fundido, porque no deja cambiar el volumen desde la web.
 - Al acabar una canción pasa sola a la siguiente; si un audio falla, salta a otra (y se detiene tras 3 errores seguidos).
 - Recuerda volumen y mute (`localStorage`), y la última canción con su posición si fue hace < 6 h.
 - Media Session API: título, artwork y controles del sistema. El título de la pestaña muestra la canción actual.
