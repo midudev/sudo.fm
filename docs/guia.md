@@ -90,6 +90,18 @@ En producción las canciones salen del bucket `sudo-fm-audio`, conectado a `audi
 - `media-src`, en `public/_headers`, incluye `https://audio.sudo.fm`.
 - Nada borra canciones del bucket: si retiras una, deja de sonar, pero su archivo sigue ahí.
 
+## Seguridad y caché en Cloudflare
+
+La zona `sudo.fm` tiene esta configuración, que no está en el código:
+
+- **HTTPS:** redirección automática, TLS 1.2 como mínimo, HSTS de un año con subdominios y 0-RTT. `www.sudo.fm` redirige a `sudo.fm`.
+- **Reglas del WAF:** bloquean los sondeos de vulnerabilidades (`.env`, `.git`, `wp-*`, `.php`…), cualquier método que no sea `GET`, `HEAD` u `OPTIONS` y, en `audio.sudo.fm`, todo lo que no sea un `.m4a` sin parámetros. Un parámetro distinto en cada petición se saltaría la caché y leería de R2.
+- **Límite por IP:** 200 peticiones cada 10 segundos a páginas y canciones. Al pasarlo, responde `429` durante 10 segundos.
+- **Caché:** Smart Tiered Cache, y el navegador respeta el `Cache-Control` de cada archivo.
+- **Correo:** el dominio no envía correo, y SPF, DKIM y DMARC lo declaran para que nadie lo suplante. Si algún día lo envía, hay que cambiarlos antes.
+
+Las cabeceras de seguridad de la web están en `public/_headers`.
+
 ## Reproductor
 
 - El audio vive **fuera de React** (`src/client/player/radio.ts`): los re-renders no pueden reiniciarlo. React se suscribe con `useSyncExternalStore`, y solo la barra de progreso se re-renderiza con `timeupdate`.
@@ -147,7 +159,7 @@ test/d1.ts                 D1 sobre node:sqlite para los tests de la API
 
 # Estadísticas, likes y panel (sin conectar)
 
-El repositorio incluye una API con estadísticas de escucha, likes y un panel `/admin`, con sus tests. **La web publicada no la usa**: el Worker solo sirve archivos y el navegador no envía eventos. Lo que sigue explica cómo funciona y qué haría falta para activarla, además de volver a montar `src/worker/app.ts` en `src/worker/index.ts`.
+El repositorio incluye una API con estadísticas de escucha, likes y un panel `/admin`, con sus tests. **La web publicada no la usa**: el Worker solo sirve archivos y el navegador no envía eventos. Lo que sigue explica cómo funciona y qué haría falta para activarla, además de volver a montar `src/worker/app.ts` en `src/worker/index.ts` y de permitir `POST` y `DELETE` en `/api/*` en la regla del WAF.
 
 ## Crear la base de datos D1
 
