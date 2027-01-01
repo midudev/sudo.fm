@@ -12,8 +12,8 @@ export default defineConfig({
     },
     assets: {
       notFoundHandling: '404-page',
-      // The home is the only page that depends on the visitor: everything else is served without running the Worker.
-      runWorkerFirst: ['/'],
+      // The home depends on the visitor and the API is not a file. With a list, nothing else reaches the Worker.
+      runWorkerFirst: ['/', '/api/*'],
     },
     exports: {
       PresenceRoom: exports.durableObject({ storage: 'sqlite' }),

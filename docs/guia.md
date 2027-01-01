@@ -117,7 +117,7 @@ Las cabeceras de seguridad de la web están en `public/_headers`.
 
 La web está en inglés y en español.
 
-- **`/` sale en el idioma de cada visita, sin redirecciones.** El build escribe la radio dos veces (`en.html` y `es.html`) y el Worker elige una (`src/worker/home.ts`): primero la que la persona haya elegido a mano, después la que pida su navegador (`Accept-Language`) y, si no pide ninguna de las dos, inglés. Es la única página por la que pasa el Worker (`runWorkerFirst`).
+- **`/` sale en el idioma de cada visita, sin redirecciones.** El build escribe la radio dos veces (`en.html` y `es.html`) y el Worker elige una (`src/worker/home.ts`): primero la que la persona haya elegido a mano, después la que pida su navegador (`Accept-Language`) y, si no pide ninguna de las dos, inglés. Es la única página por la que pasa el Worker: solo recibe las rutas de `runWorkerFirst`, en `cloudflare.config.ts`, así que una ruta nueva suya tiene que estar en esa lista.
 - `/en` y `/es` son la radio en un idioma fijo. El enlace de la pantalla de inicio lleva a ellas y guarda la elección en la cookie `lang`, durante un año.
 - Las demás páginas tienen una dirección por idioma (`/songs` y `/canciones`) y se enlazan entre sí. Quien llega a una en inglés sigue en inglés al abrir la radio.
 - Los enlaces para compartir una canción van a `/`, así que cada cual la abre en su idioma.
