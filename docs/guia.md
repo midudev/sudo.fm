@@ -128,7 +128,7 @@ Dónde está cada texto:
 | Textos | Archivo |
 |---|---|
 | Radio: botones, avisos y paneles | `src/shared/messages.ts` |
-| Páginas: títulos, descripciones y contenido | `src/shared/pages.en.ts` y `src/shared/pages.es.ts` |
+| Páginas: títulos, descripciones y contenido (sus dibujos, en `src/client/pages/pixelArt.ts`) | `src/shared/pages.en.ts` y `src/shared/pages.es.ts` |
 | Nombres de escenas, canales y sonidos | junto a su definición: `scenes.ts`, `vibes.ts` y `ambience.ts` |
 | Direcciones y enlaces | `src/shared/site.ts` |
 

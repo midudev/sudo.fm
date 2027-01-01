@@ -18,10 +18,14 @@ interface MetaText {
   imageAlt: string
 }
 
+/** Drawings of `src/client/pages/pixelArt.ts`. */
+export type FeatureIcon = 'keys' | 'timer' | 'cup' | 'pads' | 'keyboard' | 'tab' | 'storm' | 'microphone' | 'moon' | 'vinyl'
+
 interface ChannelText extends MetaText {
   heading: string
   lead: string
-  sections: readonly { title: string; text: string }[]
+  /** A drawing and a few words that make sense on their own. */
+  features: readonly { icon: FeatureIcon; title: string }[]
 }
 
 /** Everything to translate for the pages that are only HTML. */

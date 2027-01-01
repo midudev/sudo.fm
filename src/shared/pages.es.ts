@@ -16,19 +16,10 @@ export const PAGES_ES: PageTexts = {
       imageAlt: 'Alguien lee de madrugada en una biblioteca enorme, en pixel art',
       heading: 'Lo-fi para estudiar',
       lead: 'Música tranquila y sin letra para leer, hacer trabajos o preparar un examen. Le das a escuchar y suena sola las horas que necesites.',
-      sections: [
-        {
-          title: 'Cómo suena',
-          text: 'Chillhop cálido, pianos suaves y baterías que no piden atención. Todo es instrumental, porque una letra compite con lo que estás leyendo. Las canciones se funden unas con otras y ninguna vuelve hasta que ha sonado la mayor parte del canal.',
-        },
-        {
-          title: 'Un temporizador para la sesión',
-          text: 'En la radio tienes bloques de 25 y 50 minutos y descansos de 5. Una campana suave te avisa al terminar y la música sigue, así que no pierdes el hilo.',
-        },
-        {
-          title: 'Si hay ruido alrededor',
-          text: 'Abre los efectos de sonido y mezcla lluvia, una cafetería o una hoguera con la música. Cada sonido tiene su propio volumen.',
-        },
+      features: [
+        { icon: 'keys', title: 'Piano suave y chillhop, sin voces' },
+        { icon: 'timer', title: 'Temporizador de 25 y 50 minutos' },
+        { icon: 'cup', title: 'Lluvia, café u hoguera para tapar el ruido' },
       ],
     },
     beats: {
@@ -38,19 +29,10 @@ export const PAGES_ES: PageTexts = {
       imageAlt: 'Turno de noche en un pasillo de servidores, en pixel art',
       heading: 'Lo-fi para programar',
       lead: 'Beats con un poco más de ritmo para cerrar tareas, revisar código o pasar la tarde entre tests. Sin voces y sin nada que tengas que tocar.',
-      sections: [
-        {
-          title: 'Cómo suena',
-          text: 'Boom bap ligero, hip hop instrumental y algo de bossa. Tiene más pulso que el canal para estudiar, pero sigue quedándose detrás de lo que haces.',
-        },
-        {
-          title: 'Sin soltar el teclado',
-          text: 'Espacio pausa, las flechas a los lados cambian de canción y arriba y abajo mueven el volumen. Con la S cambias de escena y con la M silencias todo.',
-        },
-        {
-          title: 'Una pestaña que no estorba',
-          text: 'La radio vive en una pestaña del navegador. No hay que instalar nada, ni iniciar sesión, ni saltar anuncios, y también responde a las teclas multimedia de tu teclado.',
-        },
+      features: [
+        { icon: 'pads', title: 'Boom bap y hip hop instrumental' },
+        { icon: 'keyboard', title: 'Todo desde el teclado' },
+        { icon: 'tab', title: 'En una pestaña, sin instalar nada' },
       ],
     },
     rain: {
@@ -60,19 +42,10 @@ export const PAGES_ES: PageTexts = {
       imageAlt: 'Cafetería reflejada en la calle mojada, en pixel art',
       heading: 'Lo-fi con lluvia',
       lead: 'Piano suave y ritmos lentos para una tarde gris. La lluvia la pones tú: desde cuatro gotas hasta una tormenta con truenos.',
-      sections: [
-        {
-          title: 'Cómo suena',
-          text: 'Piano, acordes nostálgicos y texturas acogedoras. Es música con huecos, que deja sitio al sonido de la lluvia.',
-        },
-        {
-          title: 'Tú decides cuánto llueve',
-          text: 'En los efectos de sonido, la lluvia y la tormenta tienen su propio volumen y se pueden sumar al café, a la hoguera, al tren o al vinilo. Cuanto más subes la lluvia, más llueve también en la escena.',
-        },
-        {
-          title: 'Sonido grabado, no generado',
-          text: 'La lluvia y la tormenta son grabaciones reales con licencia libre, preparadas para que se repitan sin que se note el corte.',
-        },
+      features: [
+        { icon: 'keys', title: 'Piano lento y nostálgico' },
+        { icon: 'storm', title: 'De cuatro gotas a una tormenta' },
+        { icon: 'microphone', title: 'Lluvia de verdad, no generada' },
       ],
     },
     night: {
@@ -82,19 +55,10 @@ export const PAGES_ES: PageTexts = {
       imageAlt: 'Una azotea sobre una ciudad de neón donde el tráfico vuela, en pixel art',
       heading: 'Lo-fi de noche',
       lead: 'Jazz hop y pianos Rhodes para cuando la casa ya está en silencio, tanto si te queda trabajo como si solo quieres bajar el ritmo.',
-      sections: [
-        {
-          title: 'Cómo suena',
-          text: 'Acordes de jazz, Rhodes cálidos y baterías suaves. Suena a última hora del día, cuando ya no hace falta que nada empuje.',
-        },
-        {
-          title: 'Con poca luz',
-          text: 'La pantalla es casi toda oscura y los controles se esconden solos mientras suena la música. Queda la escena: una ciudad, un metro medio vacío o una biblioteca de madrugada.',
-        },
-        {
-          title: 'Con ruido de vinilo',
-          text: 'El efecto de vinilo añade un crepitar suave a la música. Junto a la hoguera o al tren funciona muy bien para leer antes de dormir.',
-        },
+      features: [
+        { icon: 'keys', title: 'Jazz hop y Rhodes cálidos' },
+        { icon: 'moon', title: 'Pantalla oscura y sin controles' },
+        { icon: 'vinyl', title: 'Con ruido de vinilo' },
       ],
     },
   },

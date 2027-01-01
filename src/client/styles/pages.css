@@ -119,6 +119,20 @@ section:has(.tracks) {
   grid-column: 1 / -1;
 }
 
+/* Every pixel of the drawing takes 6 of the screen. */
+.pixel-art {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 20px;
+}
+
+.feature h2 {
+  max-width: 22ch;
+  margin: 0;
+  text-wrap: balance;
+}
+
 section > p {
   max-width: 66ch;
   color: var(--ink-2);

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { PublicTrack } from '../../shared/types.ts'
 import { escapeHtml, html, raw } from './html.ts'
+import { PIXEL_ART } from './pixelArt.ts'
 import { renderHomeShell, renderPages } from './render.ts'
 
 const sampleTracks: PublicTrack[] = [
@@ -66,6 +67,14 @@ describe('static page renderer', () => {
     expect(catalog.body).toContain('Test &quot;Artist&quot;')
     expect(catalog.body).not.toContain('<Rain>')
     expect(catalog.body).not.toContain('<link rel="preload"')
+  })
+
+  test('every channel explains itself with drawings', () => {
+    for (const [icon, rows] of Object.entries(PIXEL_ART)) expect([icon, rows.length, ...new Set(rows.map((row) => row.length))]).toEqual([icon, 16, 16])
+    const pages = renderPages(sampleTracks)
+    for (const path of ['/lofi-de-noche', '/lofi-with-rain']) {
+      expect(pages.find((p) => p.path === path)!.body.match(/<svg class="pixel-art"/g)).toHaveLength(3)
+    }
   })
 
   test('every page stays in its language and links to itself in the other one', () => {

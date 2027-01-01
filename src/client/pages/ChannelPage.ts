@@ -3,6 +3,7 @@ import { channelUrl, pagePath } from '../../shared/site.ts'
 import type { PublicTrack } from '../../shared/types.ts'
 import { html, type Html } from './html.ts'
 import { renderLayout } from './Layout.ts'
+import { renderPixelArt } from './pixelArt.ts'
 import { renderTracks } from './Tracks.ts'
 
 interface Props {
@@ -22,11 +23,11 @@ export const renderChannelPage = ({ page, total, highlights }: Props): Html => {
     lead: page.lead,
     action: { href: channelUrl(id, lang), label: labels.listenToChannel },
     children: html`
-      ${page.sections.map(
-        ({ title, text }) => html`
-          <section>
+      ${page.features.map(
+        ({ icon, title }) => html`
+          <section class="feature">
+            ${renderPixelArt(icon)}
             <h2>${title}</h2>
-            <p>${text}</p>
           </section>
         `,
       )}
