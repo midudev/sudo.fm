@@ -289,6 +289,32 @@ noscript {
   text-decoration: none;
 }
 
+.online {
+  position: absolute;
+  top: 3px;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font: 400 13px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+}
+
+.online[data-visible] {
+  opacity: 1;
+}
+
+.online::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--ink);
+  animation: online-pulse 2800ms ease-in-out infinite;
+}
+
 .icon-btn {
   display: inline-flex;
   flex-shrink: 0;
@@ -766,6 +792,12 @@ noscript {
   from {
     opacity: 0;
     transform: translateY(16px);
+  }
+}
+
+@keyframes online-pulse {
+  50% {
+    opacity: 0.35;
   }
 }
 

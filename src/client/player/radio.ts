@@ -1,7 +1,7 @@
 /**
- * The radio: the audio (stable <audio> elements created outside React), the
- * queue (history, upcoming pick, recent tracks) and persistence. React only
- * subscribes to it, so re-renders can never restart the audio.
+ * The radio: the audio (stable <audio> elements created outside the UI), the
+ * queue (history, upcoming pick, recent tracks) and persistence. The UI only
+ * subscribes to it, so DOM updates can never restart the audio.
  *
  * It knows nothing about analytics: it emits lifecycle events that the
  * analytics module listens to.

@@ -16,7 +16,7 @@
 ## Qué tiene
 
 - **485 canciones y 24 horas de música** instrumental, con cuatro canales: estudio, lluvia, noche y beats.
-- **48 escenas animadas** en pixel art, dibujadas por código en un `<canvas>`. Cambian en cada visita o las eliges tú.
+- **46 escenas animadas** en pixel art, dibujadas por código en un `<canvas>`. Cambian en cada visita o las eliges tú.
 - **Sonidos de ambiente** para mezclar con la música: lluvia, tormenta, café, hoguera, tren y vinilo.
 - **Temporizador de enfoque** de 25 y 50 minutos.
 - **Modo CRT**, para verlo como en una tele antigua.
@@ -42,7 +42,7 @@
 
 ## Cómo está hecho
 
-React y Vite, con TypeScript y [Bun](https://bun.sh), sin librerías de componentes. Todo se sirve desde Cloudflare:
+TypeScript nativo y Vite, con [Bun](https://bun.sh), sin frameworks ni librerías de componentes. Todo se sirve desde Cloudflare:
 
 ```
 navegador ──▶ sudo.fm         Workers Static Assets: HTML prerenderizado, JS y escenas

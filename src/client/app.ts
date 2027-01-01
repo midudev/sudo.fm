@@ -1,5 +1,3 @@
-import { StrictMode } from 'react'
-import { createRoot, hydrateRoot } from 'react-dom/client'
 import { tracks } from 'virtual:catalog'
 import type { SceneId } from '../shared/scenes.ts'
 import { CHANNEL_PARAM, TRACK_PARAM } from '../shared/site.ts'
@@ -8,7 +6,8 @@ import { createLikes } from './likes.ts'
 import { createAmbience } from './player/ambience.ts'
 import { connectMediaSession } from './player/mediaSession.ts'
 import { createRadio } from './player/radio.ts'
-import { RadioApp } from './radio/RadioApp.tsx'
+import { createPresence } from './presence.ts'
+import { mountRadioApp } from './radio/RadioApp.ts'
 import type { Stage } from './radio/stage.ts'
 
 /**
@@ -28,10 +27,11 @@ export const startApp = ({ stage, scene, rain }: { stage: Stage; scene: SceneId;
   // Before the radio reads the address, because it cleans it.
   const playOnMount = isMusicRequested()
 
-  // Created once, outside React: re-renders can never touch the <audio> elements or the Web Audio graph.
+  // Created once, outside the UI: view updates can never touch the <audio> elements or the Web Audio graph.
   const radio = createRadio(tracks)
   const likes = createLikes()
   const ambience = createAmbience(radio.audioElements)
+  const presence = createPresence()
   // One volume for everything that sounds.
   const syncOutput = () => {
     const { volume, muted } = radio.state.get()
@@ -43,20 +43,15 @@ export const startApp = ({ stage, scene, rain }: { stage: Stage; scene: SceneId;
   void radio.init()
 
   const root = document.getElementById('root')!
-  const app = (
-    <StrictMode>
-      <RadioApp
-        radio={radio}
-        likes={likes}
-        ambience={ambience}
-        stage={stage}
-        initialScene={scene}
-        initialRain={rain}
-        playOnMount={playOnMount}
-      />
-    </StrictMode>
-  )
-  // The build leaves the start screen in the HTML (src/client/pages/HomeShell.tsx) and the app takes it over.
-  if (root.hasChildNodes()) hydrateRoot(root, app)
-  else createRoot(root).render(app)
+  // The build leaves the start screen in the HTML (src/client/pages/HomeShell.ts) and mountRadioApp adopts it.
+  mountRadioApp(root, {
+    radio,
+    likes,
+    ambience,
+    presence,
+    stage,
+    initialScene: scene,
+    initialRain: rain,
+    playOnMount,
+  })
 }

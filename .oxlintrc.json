@@ -1,4 +1,4 @@
 {
-  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
+  "plugins": ["eslint", "typescript", "unicorn", "oxc"],
   "categories": { "correctness": "warn" }
 }

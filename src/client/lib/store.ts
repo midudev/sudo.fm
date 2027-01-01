@@ -1,12 +1,10 @@
-import { useSyncExternalStore } from 'react'
-
 export interface Store<T extends object> {
   get(): T
   set(patch: Partial<T> | ((state: T) => Partial<T>)): void
   subscribe(listener: () => void): () => void
 }
 
-/** A tiny external store: components subscribe to slices with useStore(). */
+/** A tiny external store: views subscribe to slices with watch(). */
 export const createStore = <T extends object>(initial: T): Store<T> => {
   let state = initial
   const listeners = new Set<() => void>()
@@ -28,9 +26,21 @@ export const createStore = <T extends object>(initial: T): Store<T> => {
   }
 }
 
-/** Re-renders only when the selected value changes (select primitives or stable references). */
-export const useStore = <T extends object, S>(store: Store<T>, selector: (state: T) => S): S =>
-  useSyncExternalStore(store.subscribe, () => selector(store.get()), () => selector(store.get()))
+/** Calls `effect` with the current slice and whenever it changes (by Object.is). */
+export const watch = <T extends object, S>(
+  store: Store<T>,
+  selector: (state: T) => S,
+  effect: (value: S) => void,
+): (() => void) => {
+  let current = selector(store.get())
+  effect(current)
+  return store.subscribe(() => {
+    const next = selector(store.get())
+    if (Object.is(current, next)) return
+    current = next
+    effect(next)
+  })
+}
 
 type Handler<T> = (payload: T) => void
 

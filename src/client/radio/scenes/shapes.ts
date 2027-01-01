@@ -15,18 +15,43 @@ export type Point = readonly [x: number, y: number]
 
 /** Even-odd polygon fill, sampled at pixel centers. */
 export const poly = (p: Pixels, points: readonly Point[], color: Color): void => {
-  const ys = points.map(([, y]) => y)
-  for (let y = Math.floor(Math.min(...ys)); y <= Math.max(...ys); y++) {
-    const cuts: number[] = []
-    points.forEach(([x0, y0], i) => {
-      const [x1, y1] = points[(i + 1) % points.length]!
-      const at = y + 0.5
-      if (y0 <= at !== y1 <= at) cuts.push(x0 + ((at - y0) / (y1 - y0)) * (x1 - x0))
-    })
-    cuts.sort((a, b) => a - b)
+  const n = points.length
+  if (n === 0) return
+  let minY = Infinity
+  let maxY = -Infinity
+  for (let i = 0; i < n; i++) {
+    const py = points[i]![1]
+    if (py < minY) minY = py
+    if (py > maxY) maxY = py
+  }
+  const yStart = Math.max(0, Math.floor(minY))
+  const yEnd = Math.min(p.h - 1, Math.floor(maxY))
+  const { w, data } = p
+  const cuts: number[] = []
+  for (let y = yStart; y <= yEnd; y++) {
+    cuts.length = 0
+    const at = y + 0.5
+    for (let i = 0; i < n; i++) {
+      const a = points[i]!
+      const b = points[i + 1 < n ? i + 1 : 0]!
+      const y0 = a[1]
+      const y1 = b[1]
+      if (y0 <= at !== y1 <= at) cuts.push(a[0] + ((at - y0) / (y1 - y0)) * (b[0] - a[0]))
+    }
+    if (cuts.length < 2) continue
+    if (cuts.length > 2) cuts.sort((a, b) => a - b)
+    else if (cuts[0]! > cuts[1]!) {
+      const tmp = cuts[0]!
+      cuts[0] = cuts[1]!
+      cuts[1] = tmp
+    }
+    const row = y * w
     for (let i = 0; i + 1 < cuts.length; i += 2) {
       const from = Math.round(cuts[i]!)
-      rect(p, from, y, Math.max(1, Math.round(cuts[i + 1]!) - from), 1, color)
+      const to = Math.round(cuts[i + 1]!)
+      const x0 = from < 0 ? 0 : from
+      const x1 = Math.min(w, from + Math.max(1, to - from))
+      if (x1 > x0) data.fill(color, row + x0, row + x1)
     }
   }
 }

@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from 'cf/config'
+import { bindings, defineConfig, exports } from 'cf/config'
 
 export default defineConfig({
   accountId: '599228840df452ef6b4df93a2b67c0ee',
@@ -13,8 +13,12 @@ export default defineConfig({
     assets: {
       notFoundHandling: '404-page',
     },
+    exports: {
+      PresenceRoom: exports.durableObject({ storage: 'sqlite' }),
+    },
     env: {
       ASSETS: bindings.assets(),
+      PRESENCE: bindings.durableObject({ worker: 'sudo-fm', exportName: 'PresenceRoom' }),
     },
   },
 })

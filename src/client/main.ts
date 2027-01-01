@@ -14,5 +14,5 @@ const stage = createStage(document.getElementById('scene')!, {
   crt: isCrtOn(),
 })
 
-const { startApp } = await import('./app.tsx')
+const { startApp } = await import('./app.ts')
 startApp({ stage, scene, rain })

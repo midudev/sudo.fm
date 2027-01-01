@@ -204,8 +204,17 @@ export const estimatePriors = (all: readonly TrackStats[], config: RankingConfig
   }
 }
 
+const parsedTimestamps = new Map<string, number>()
+const parseTimestamp = (iso: string): number => {
+  const cached = parsedTimestamps.get(iso)
+  if (cached !== undefined) return cached
+  const ms = Date.parse(iso)
+  if (parsedTimestamps.size < 2048) parsedTimestamps.set(iso, ms)
+  return ms
+}
+
 export const ageInDays = (createdAt: string, now: number): number =>
-  Math.max(0, (now - Date.parse(createdAt)) / DAY_MS)
+  Math.max(0, (now - parseTimestamp(createdAt)) / DAY_MS)
 
 /** Small bonus for new tracks that halves every `newTrackHalfLifeDays`. */
 export const newTrackBonus = (createdAt: string, now: number, config: RankingConfig = DEFAULT_RANKING_CONFIG): number => {
@@ -261,12 +270,30 @@ export const eligibleCandidates = <T extends { id: string }>(
     recentShare?: number
   },
 ): T[] => {
-  const excluded = new Set(exclude)
-  const pool = candidates.filter((c) => !excluded.has(c.id))
+  const pool =
+    exclude.length === 0
+      ? (candidates as T[])
+      : (() => {
+          const excluded = new Set(exclude)
+          return candidates.filter((c) => !excluded.has(c.id))
+        })()
+  if (recent.length === 0) {
+    if (current === null) return pool
+    const notCurrent = pool.filter((c) => c.id !== current)
+    return notCurrent.length > 0 ? notCurrent : pool
+  }
   // Plays from other channels must not use up this channel's window.
-  const inPool = new Set(pool.map((c) => c.id))
-  const played = recent.filter((id) => inPool.has(id))
-  const blocked = new Set(played.slice(Math.max(0, played.length - Math.floor(pool.length * recentShare))))
+  const inPool = new Set<string>()
+  for (const c of pool) inPool.add(c.id)
+  const limit = Math.floor(pool.length * recentShare)
+  const blocked = new Set<string>()
+  for (let i = recent.length - 1, seen = 0; i >= 0 && seen < limit; i--) {
+    const id = recent[i]!
+    if (inPool.has(id)) {
+      blocked.add(id)
+      seen++
+    }
+  }
   const fresh = pool.filter((c) => c.id !== current && !blocked.has(c.id))
   if (fresh.length > 0) return fresh
   const notCurrent = pool.filter((c) => c.id !== current)

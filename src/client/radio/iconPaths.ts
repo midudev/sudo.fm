@@ -1,25 +1,23 @@
 /**
- * Pixel icons drawn as ASCII bitmaps: every `#` is one pixel. Easy to tweak,
- * crisp at any size, no icon library.
+ * Pixel icons defined as ASCII bitmaps: every `#` is one pixel. Easy to tweak,
+ * crisp at any size, no icon library. Shared between DOM rendering and static HTML.
  */
-import type { SVGProps } from 'react'
 
-type IconProps = SVGProps<SVGSVGElement>
-
-const pixelIcon = (rows: readonly string[]) => {
-  const width = rows[0]!.length
-  const d = rows
-    .flatMap((row, y) => [...row].map((cell, x) => (cell === '#' ? `M${x} ${y}h1v1h-1z` : '')))
-    .join('')
-  const Icon = (props: IconProps) => (
-    <svg viewBox={`0 0 ${width} ${rows.length}`} aria-hidden="true" focusable="false" shapeRendering="crispEdges" {...props}>
-      <path d={d} fill="currentColor" />
-    </svg>
-  )
-  return Icon
+export interface IconBitmap {
+  readonly width: number
+  readonly height: number
+  readonly d: string
 }
 
-export const PlayIcon = pixelIcon([
+const bitmap = (rows: readonly string[]): IconBitmap => ({
+  width: rows[0]!.length,
+  height: rows.length,
+  d: rows
+    .flatMap((row, y) => [...row].map((cell, x) => (cell === '#' ? `M${x} ${y}h1v1h-1z` : '')))
+    .join(''),
+})
+
+export const PLAY_ICON = bitmap([
   '.............',
   '....#........',
   '....##.......',
@@ -35,7 +33,7 @@ export const PlayIcon = pixelIcon([
   '.............',
 ])
 
-export const PauseIcon = pixelIcon([
+export const PAUSE_ICON = bitmap([
   '.............',
   '.............',
   '...##...##...',
@@ -51,7 +49,7 @@ export const PauseIcon = pixelIcon([
   '.............',
 ])
 
-export const NextIcon = pixelIcon([
+export const NEXT_ICON = bitmap([
   '.............',
   '.............',
   '...#.....##..',
@@ -67,7 +65,7 @@ export const NextIcon = pixelIcon([
   '.............',
 ])
 
-export const PrevIcon = pixelIcon([
+export const PREV_ICON = bitmap([
   '.............',
   '.............',
   '..##.....#...',
@@ -83,7 +81,7 @@ export const PrevIcon = pixelIcon([
   '.............',
 ])
 
-export const HeartIcon = pixelIcon([
+export const HEART_ICON = bitmap([
   '.............',
   '.............',
   '..###...###..',
@@ -99,7 +97,7 @@ export const HeartIcon = pixelIcon([
   '.............',
 ])
 
-export const HeartOutlineIcon = pixelIcon([
+export const HEART_OUTLINE_ICON = bitmap([
   '.............',
   '.............',
   '..###...###..',
@@ -115,7 +113,7 @@ export const HeartOutlineIcon = pixelIcon([
   '.............',
 ])
 
-export const MutedIcon = pixelIcon([
+export const MUTED_ICON = bitmap([
   '.............',
   '.............',
   '......#......',
@@ -131,7 +129,7 @@ export const MutedIcon = pixelIcon([
   '.............',
 ])
 
-export const CloseIcon = pixelIcon([
+export const CLOSE_ICON = bitmap([
   '.............',
   '.............',
   '..#.......#..',
@@ -147,7 +145,7 @@ export const CloseIcon = pixelIcon([
   '.............',
 ])
 
-export const SpeakerIcon = pixelIcon([
+export const SPEAKER_ICON = bitmap([
   '.............',
   '.............',
   '......#......',
@@ -163,7 +161,7 @@ export const SpeakerIcon = pixelIcon([
   '.............',
 ])
 
-export const ListIcon = pixelIcon([
+export const LIST_ICON = bitmap([
   '.............',
   '.............',
   '.............',
@@ -179,7 +177,7 @@ export const ListIcon = pixelIcon([
   '.............',
 ])
 
-export const PlaceIcon = pixelIcon([
+export const PLACE_ICON = bitmap([
   '.............',
   '.............',
   '.###########.',
@@ -196,7 +194,7 @@ export const PlaceIcon = pixelIcon([
 ])
 
 /** A cloud with rain: sounds of the place, not of the radio. */
-export const SoundsIcon = pixelIcon([
+export const SOUNDS_ICON = bitmap([
   '.............',
   '.............',
   '.....###.....',
@@ -212,7 +210,7 @@ export const SoundsIcon = pixelIcon([
   '.............',
 ])
 
-export const TimerIcon = pixelIcon([
+export const TIMER_ICON = bitmap([
   '.............',
   '....#####....',
   '...#.....#...',

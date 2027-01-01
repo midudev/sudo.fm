@@ -14,7 +14,7 @@
     "preview": "vite build && vite preview",
     "upload-audio": "node scripts/upload-audio.ts",
     "deploy": "bun run upload-audio && AUDIO_BASE_URL=https://audio.sudo.fm/ SKIP_AUDIO_COPY=1 cf deploy",
-    "test": "bun test",
+    "test": "bun test --parallel",
     "test:watch": "bun test --watch",
     "typecheck": "bun check -b --no-script",
     "lint": "bun lint --no-script --max-warnings=0 src scripts vite",
@@ -30,16 +30,9 @@
     "suno:batch": "node scripts/suno.ts batch",
     "suno:import": "node scripts/suno.ts import"
   },
-  "dependencies": {
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0"
-  },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.1",
     "@types/node": "^26.6.4",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
     "cf": "^1.4.0",
     "music-metadata": "^12.0.0",
     "vite": "8.4.3",

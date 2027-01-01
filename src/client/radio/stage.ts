@@ -1,7 +1,7 @@
 /**
  * Fullscreen pixel-art world.
  *
- * It lives outside React, like the audio: the picture shows up as soon as its
+ * It lives outside the UI, like the audio: the picture shows up as soon as its
  * own file arrives, and the app only tells it what to show.
  *
  * The scene is composed for the exact size of the window, so every art pixel

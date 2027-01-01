@@ -22,7 +22,7 @@ import { PAGE_LINKS } from '../src/shared/site.ts'
 
 const PAGES_CSS = '/src/client/styles/pages.css'
 /** The rest of the app, loaded by the entry point. */
-const APP_MODULE = '/src/client/app.tsx'
+const APP_MODULE = '/src/client/app.ts'
 /** Goes inside the HTML: see the file. */
 const BOOT_SCRIPT = '/src/client/boot.ts'
 const SEO_COMMENT = /<!-- seo:.*?-->/
@@ -71,14 +71,12 @@ export const sitePlugin = (): Plugin => {
     const { module } = await runnerImport<T>(path.join(config.root, file), { root: config.root, configFile: false, logLevel: 'error' })
     return module
   }
-  const loadRenderer = () => load<PageRenderer>('src/client/pages/render.tsx')
+  const loadRenderer = () => load<PageRenderer>('src/client/pages/render.ts')
 
   /** The cover is the biggest thing on the page: inside the HTML, it shows up with the text instead of one request later. */
   const inlineCover = async (page: StaticPage): Promise<StaticPage> => {
     const image = await readFile(path.join(config.publicDir, page.cover), 'base64')
-    // React adds a preload for it, which would download it again.
-    const body = replaceOnce(page.body, /<link rel="preload"[^>]*as="image"[^>]*>/, '')
-    return { ...page, body: replaceOnce(body, `src="${page.cover}"`, `src="data:image/webp;base64,${image}"`) }
+    return { ...page, body: replaceOnce(page.body, `src="${page.cover}"`, `src="data:image/webp;base64,${image}"`) }
   }
 
   const inlineStyles = (asset: Rolldown.OutputAsset): string => {

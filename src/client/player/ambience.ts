@@ -10,7 +10,7 @@
  *   saturation, 33⅓ RPM wow & flutter pitch drift) blended seamlessly with
  *   subtle organic needle crackle. At 0%, the music stays 100% transparent.
  *
- * Created once outside React.
+ * Created once outside the UI.
  */
 import { AMBIENCE_BY_KEY, AMBIENCE_CHANNELS, AMBIENCE_KEYS, type AmbienceKey } from '../../shared/ambience.ts'
 import { local } from '../lib/storage.ts'

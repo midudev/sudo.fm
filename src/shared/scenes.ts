@@ -38,8 +38,6 @@ export type SceneId =
   | 'servers'
   | 'arcade'
   | 'records'
-  | 'laundromat'
-  | 'diner'
   | 'cinema'
   | 'greenhouse'
   | 'observatory'
@@ -280,20 +278,6 @@ export const SCENES: readonly SceneDefinition[] = [
     subtitle: 'Una tarde rebuscando entre cajas en la tienda de discos',
     ambiencePreset: { vinyl: 0.55 },
     rainChance: 0.35,
-  },
-  {
-    id: 'laundromat',
-    label: 'Lavandería',
-    subtitle: 'Alguien lee de madrugada mientras giran las lavadoras',
-    ambiencePreset: { vinyl: 0.4 },
-    rainChance: 0.45,
-  },
-  {
-    id: 'diner',
-    label: 'Diner',
-    subtitle: 'La única esquina encendida en una calle vacía',
-    ambiencePreset: { cafe: 0.4, vinyl: 0.3 },
-    rainChance: 0.6,
   },
   {
     id: 'cinema',

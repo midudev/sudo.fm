@@ -45,12 +45,18 @@ class Statement {
   }
 }
 
+const MIGRATIONS_SQL = (() => {
+  const dir = path.join(import.meta.dirname, '..', 'migrations')
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort()
+    .map((file) => readFileSync(path.join(dir, file), 'utf8'))
+    .join('\n')
+})()
+
 export const createTestDb = () => {
   const db = new DatabaseSync(':memory:')
-  const dir = path.join(import.meta.dirname, '..', 'migrations')
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
-    db.exec(readFileSync(path.join(dir, file), 'utf8'))
-  }
+  db.exec(MIGRATIONS_SQL)
 
   const d1 = {
     prepare: (sql: string) => new Statement(db, sql),

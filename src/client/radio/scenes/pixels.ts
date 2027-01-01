@@ -75,16 +75,19 @@ export const noise = (x: number, y: number, seed: number, periodX = 0): number =
   const yi = Math.floor(y)
   const fx = smooth(x - xi)
   const fy = smooth(y - yi)
-  const wrap = (v: number) => (periodX > 0 ? ((v % periodX) + periodX) % periodX : v)
-  const x0 = wrap(xi)
-  const x1 = wrap(xi + 1)
+  let x0 = xi
+  let x1 = xi + 1
+  if (periodX > 0) {
+    x0 = ((x0 % periodX) + periodX) % periodX
+    x1 = ((x1 % periodX) + periodX) % periodX
+  }
   const top = hash2(x0, yi, seed) * (1 - fx) + hash2(x1, yi, seed) * fx
   const bottom = hash2(x0, yi + 1, seed) * (1 - fx) + hash2(x1, yi + 1, seed) * fx
   return top * (1 - fy) + bottom * fy
 }
 
 /** 8×8 Bayer thresholds in (0, 1). */
-const BAYER = Array.from({ length: 64 }, (_, i) => {
+const BAYER = Float64Array.from({ length: 64 }, (_, i) => {
   const x = i & 7
   const y = i >> 3
   let v = 0
@@ -100,17 +103,20 @@ export const dither = (x: number, y: number): number => BAYER[((y & 7) << 3) | (
 
 /** How much of the crossfade each pixel spends changing. 0 would be a hard dissolve. */
 const SOFTNESS = 0.6
+const CROSSFADE_LEVELS = new Float64Array(64)
 
 /** Blends `next` over `out`. Pixels start in dither order, and each one melts instead of popping. */
 export const crossfade = (out: Pixels, next: Pixels, progress: number): void => {
   const reach = progress * (1 + SOFTNESS)
-  const levels = BAYER.map((threshold) => clamp((reach - threshold) / SOFTNESS))
-  for (let y = 0, i = 0; y < out.h; y++) {
+  for (let i = 0; i < 64; i++) CROSSFADE_LEVELS[i] = clamp((reach - BAYER[i]!) / SOFTNESS)
+  const { w, h, data } = out
+  const src = next.data
+  for (let y = 0, i = 0; y < h; y++) {
     const row = (y & 7) << 3
-    for (let x = 0; x < out.w; x++, i++) {
-      const level = levels[row | (x & 7)]!
+    for (let x = 0; x < w; x++, i++) {
+      const level = CROSSFADE_LEVELS[row | (x & 7)]!
       if (level === 0) continue
-      out.data[i] = level === 1 ? next.data[i]! : mix(out.data[i]!, next.data[i]!, level)
+      data[i] = level === 1 ? src[i]! : mix(data[i]!, src[i]!, level)
     }
   }
 }
@@ -131,12 +137,15 @@ export const tint = (p: Pixels, x: number, y: number, color: Color, amount: numb
 }
 
 export const rect = (p: Pixels, x: number, y: number, w: number, h: number, color: Color): void => {
-  const x0 = Math.max(0, Math.round(x))
-  const y0 = Math.max(0, Math.round(y))
-  const x1 = Math.min(p.w, Math.round(x) + Math.round(w))
-  const y1 = Math.min(p.h, Math.round(y) + Math.round(h))
-  if (x1 <= x0) return
-  for (let py = y0; py < y1; py++) p.data.fill(color, py * p.w + x0, py * p.w + x1)
+  const rx = Math.round(x)
+  const ry = Math.round(y)
+  const x0 = rx < 0 ? 0 : rx
+  const y0 = ry < 0 ? 0 : ry
+  const x1 = Math.min(p.w, rx + Math.round(w))
+  const y1 = Math.min(p.h, ry + Math.round(h))
+  if (x1 <= x0 || y1 <= y0) return
+  const { w: pw, data } = p
+  for (let py = y0; py < y1; py++) data.fill(color, py * pw + x0, py * pw + x1)
 }
 
 export const disc = (p: Pixels, cx: number, cy: number, r: number, color: Color): void => {
@@ -167,14 +176,16 @@ export const glow = (
   for (let y = y0; y < y1; y++) {
     const dy = ((y - cy) / ry) ** 2
     if (dy >= 1) continue
+    const row = y * w
+    const bayerRow = (y & 7) << 3
     for (let x = x0; x < x1; x++) {
       const dx = (x - cx) / rx
       // Half of the box is outside the ellipse: out before the square root.
       const squared = dx * dx + dy
       if (squared >= 1) continue
-      const level = Math.floor((1 - Math.sqrt(squared)) * bands + dither(x, y)) / bands
+      const level = Math.floor((1 - Math.sqrt(squared)) * bands + BAYER[bayerRow | (x & 7)]!) / bands
       if (level <= 0) continue
-      const i = y * w + x
+      const i = row + x
       const under = data[i]!
       if (under !== 0) data[i] = mix(under, color, strength * level * level)
     }
@@ -222,13 +233,16 @@ export const gradient = (
   })
   const from = Math.max(0, Math.round(y0))
   const to = Math.min(p.h, Math.round(y1))
+  const { w, data } = p
   for (let y = from; y < to; y++) {
     const at = clamp((y - y0) / Math.max(1, y1 - y0 - 1)) * (steps - 1)
     const k = Math.floor(at)
     const f = at - k
     const a = ramp[k]!
     const b = ramp[Math.min(steps - 1, k + 1)]!
-    for (let x = 0; x < p.w; x++) p.data[y * p.w + x] = f > dither(x, y) ? b : a
+    const row = y * w
+    const bayerRow = (y & 7) << 3
+    for (let x = 0; x < w; x++) data[row + x] = f > BAYER[bayerRow | (x & 7)]! ? b : a
   }
 }
 
@@ -255,12 +269,21 @@ export const sprite = (
   rows: readonly string[],
   palette: Readonly<Record<string, Color>>,
 ): void => {
-  rows.forEach((row, dy) => {
+  const ox = Math.round(x)
+  const oy = Math.round(y)
+  const { w, h, data } = p
+  for (let dy = 0; dy < rows.length; dy++) {
+    const py = oy + dy
+    if (py < 0 || py >= h) continue
+    const row = rows[dy]!
+    const offset = py * w
     for (let dx = 0; dx < row.length; dx++) {
+      const px = ox + dx
+      if (px < 0 || px >= w) continue
       const color = palette[row[dx]!]
-      if (color !== undefined) dot(p, x + dx, y + dy, color)
+      if (color !== undefined) data[offset + px] = color
     }
-  })
+  }
 }
 
 /** Composites a same-size layer over `out`, skipping its empty pixels. */
@@ -332,15 +355,21 @@ export const reflect = (
   { near = 0.42, far = 0.98, sway = 1 }: { near?: number; far?: number; sway?: number } = {},
 ): void => {
   const { w, h, data } = out
+  const span = (h - line) * 0.9
+  const maxX = w - 1
   for (let y = line; y < h; y++) {
     const d = y - line
     const source = Math.max(0, line - 1 - Math.round(d * 0.95))
     const ripple = Math.sin(y * 0.9 + t * 1.3) * 0.9 + Math.sin(y * 0.37 - t * 0.8) * (0.6 + d * 0.035)
     const shift = Math.round(ripple * sway)
-    const fade = near + clamp(d / ((h - line) * 0.9)) * (far - near) + (Math.sin(y * 1.7) > 0.8 ? 0.08 : 0)
+    const fade10 = (near + clamp(d / span) * (far - near) + (Math.sin(y * 1.7) > 0.8 ? 0.08 : 0)) * 10
+    const row = y * w
+    const srcRow = source * w
+    const bayerRow = (y & 7) << 3
     for (let x = 0; x < w; x++) {
-      const from = data[source * w + clamp(x + shift, 0, w - 1)]!
-      data[y * w + x] = mix(from, depth, Math.floor(fade * 10 + dither(x, y) * 0.8) / 10)
+      const sx = x + shift
+      const from = data[srcRow + (sx < 0 ? 0 : sx > maxX ? maxX : sx)]!
+      data[row + x] = mix(from, depth, Math.floor(fade10 + BAYER[bayerRow | (x & 7)]! * 0.8) / 10)
     }
   }
 }

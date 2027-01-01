@@ -36,8 +36,6 @@ const LOADERS: Record<SceneId, () => Promise<SceneFactory>> = {
   servers: () => import('./servers.ts').then((m) => m.createServers),
   arcade: () => import('./arcade.ts').then((m) => m.createArcade),
   records: () => import('./records.ts').then((m) => m.createRecords),
-  laundromat: () => import('./laundromat.ts').then((m) => m.createLaundromat),
-  diner: () => import('./diner.ts').then((m) => m.createDiner),
   cinema: () => import('./cinema.ts').then((m) => m.createCinema),
   greenhouse: () => import('./greenhouse.ts').then((m) => m.createGreenhouse),
   observatory: () => import('./observatory.ts').then((m) => m.createObservatory),
