@@ -2,4 +2,4 @@ User-agent: *
 Disallow: /admin
 Disallow: /api/
 
-Sitemap: https://ship.fm/sitemap.xml
+Sitemap: https://sudo.fm/sitemap.xml

@@ -1,0 +1,19 @@
+{
+  "name": "sudo.fm, radio lo-fi",
+  "short_name": "sudo.fm",
+  "description": "Radio lo-fi para estudiar y trabajar, sin voces ni anuncios.",
+  "lang": "es",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d0b18",
+  "theme_color": "#0d0b18",
+  "categories": ["music", "productivity"],
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/artwork-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/artwork-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/artwork-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
