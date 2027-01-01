@@ -35,13 +35,12 @@ const replaceOnce = (html: string, target: string | RegExp, replacement: string)
   return next
 }
 
-const pageHtml = ({ head, cover, body }: StaticPage, styles: string) => `<!doctype html>
+const pageHtml = ({ head, body }: StaticPage, styles: string) => `<!doctype html>
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     ${head}
-    <link rel="preload" href="${cover}" as="image" fetchpriority="high" />
     <meta name="theme-color" content="#0d0b18" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -73,6 +72,14 @@ export const sitePlugin = (): Plugin => {
     return module
   }
   const loadRenderer = () => load<PageRenderer>('src/client/pages/render.tsx')
+
+  /** The cover is the biggest thing on the page: inside the HTML, it shows up with the text instead of one request later. */
+  const inlineCover = async (page: StaticPage): Promise<StaticPage> => {
+    const image = await readFile(path.join(config.publicDir, page.cover), 'base64')
+    // React adds a preload for it, which would download it again.
+    const body = replaceOnce(page.body, /<link rel="preload"[^>]*as="image"[^>]*>/, '')
+    return { ...page, body: replaceOnce(body, `src="${page.cover}"`, `src="data:image/webp;base64,${image}"`) }
+  }
 
   const inlineStyles = (asset: Rolldown.OutputAsset): string => {
     const css = String(asset.source).trim()
@@ -183,7 +190,7 @@ export const sitePlugin = (): Plugin => {
         // Without tracks the radio is off air, and there is nothing to start.
         index.source = tracks.length === 0 ? html : replaceOnce(html, ROOT, `<div id="root">${renderHomeShell(tracks.length)}</div>`)
         for (const page of renderPages(tracks)) {
-          this.emitFile({ type: 'asset', fileName: `${page.path.slice(1)}.html`, source: pageHtml(page, pageStyles) })
+          this.emitFile({ type: 'asset', fileName: `${page.path.slice(1)}.html`, source: pageHtml(await inlineCover(page), pageStyles) })
         }
 
         const lastModified = catalog.map((track) => track.approvedAt ?? track.createdAt).sort().at(-1) ?? new Date().toISOString()

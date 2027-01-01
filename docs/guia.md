@@ -126,6 +126,7 @@ Además de la radio hay páginas de HTML sin JavaScript: una por canal (`/lofi-p
 
 - El build deja la pantalla de inicio dentro de `index.html` (`src/client/pages/HomeShell.tsx`) con los estilos incluidos, y React la hidrata. Tiene que coincidir con el primer render de `RadioApp`: si no, React la descarta y el LCP empeora.
 - Los estilos y un script pequeño van en línea, y la CSP los permite por hash. Lo calcula `vite/site-plugin.ts` en cada build.
+- Las páginas de canal, `/canciones` y `404.html` llevan también su portada dentro del HTML. Procura que cada `public/covers/<slug>.webp` no pase de 40 KB.
 - Ese script (`src/client/boot.ts`) elige la escena de la visita, pone de fondo un degradado con sus colores y pide sus archivos antes que los de la app. Los degradados se calculan en el build a partir de cada escena (`src/client/radio/scenes/glow.ts`). En desarrollo no existe, y la elección la hace `src/client/main.ts`.
 - La escena vive fuera de React (`src/client/radio/stage.ts`), así que se ve sin esperar a la app.
 - El catálogo viaja comprimido por columnas (`src/shared/catalogCodec.ts`) y en su propio archivo, igual que React, para que un cambio no invalide la caché del resto.
