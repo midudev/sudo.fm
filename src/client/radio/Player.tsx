@@ -1,63 +1,161 @@
-import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
-import { formatTag, formatTime, spokenTime } from '../lib/format.ts'
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
+import { formatTime, spokenTime } from '../lib/format.ts'
 import { useStore } from '../lib/store.ts'
 import type { Likes } from '../likes.ts'
 import { supportsVolumeControl, type Radio } from '../player/radio.ts'
-import { HeartIcon, HeartOutlineIcon, MutedIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, SpeakerIcon } from './icons.tsx'
+import {
+  HeartIcon,
+  HeartOutlineIcon,
+  MutedIcon,
+  NextIcon,
+  PauseIcon,
+  PlayIcon,
+  PrevIcon,
+  SpeakerIcon,
+} from './icons.tsx'
 
 interface Props {
   radio: Radio
   likes: Likes
+  /** Buttons for everything that is not playback. */
+  children: ReactNode
 }
 
-export const Player = ({ radio, likes }: Props) => {
+/** One row: what is playing, how to move through it, and the tools at hand. */
+export const Player = ({ radio, likes, children }: Props) => {
   const ready = useStore(radio.state, (s) => s.ready)
+  const started = useStore(radio.state, (s) => s.started)
   const track = useStore(radio.state, (s) => s.track)
-  const playing = useStore(radio.state, (s) => s.status === 'playing')
+  const notice = useStore(radio.state, (s) => s.notice)
+  const buffering = useStore(radio.state, (s) => s.buffering && s.status !== 'paused')
+  const artist = track?.artist ?? 'sudo.fm'
 
   return (
-    <section className="player" aria-labelledby="now-playing">
-      <p className="label" id="now-playing">
-        <Equalizer on={playing} />
-        <span>now playing</span>
-      </p>
-
-      <h1 className="title">
-        {track ? track.title : <span className="tuning">{ready ? 'off air' : 'tuning in'}<span className="cursor" aria-hidden="true" /></span>}
-      </h1>
-      <p className="tags">
-        {track ? (
-          <>
-            {[...track.genres, ...track.moods].map(formatTag).join(' · ')}
-            {track.bpm ? <span className="bpm"> · {track.bpm} bpm</span> : null}
-          </>
-        ) : (
-          ' '
-        )}
-      </p>
-
-      <Progress radio={radio} />
-      <Controls radio={radio} likes={likes} />
-
-      <div className="secondary">
-        <Volume radio={radio} />
-        <ShareButton radio={radio} />
+    <section className="dock" aria-label="Reproductor" data-started={started || undefined}>
+      <div className="now">
+        <h2 className="now-title">{track?.title ?? (ready ? 'Fuera del aire' : 'Sintonizando…')}</h2>
+        <p className="now-sub" role="status">
+          {notice ?? (buffering ? 'Cargando…' : artist)}
+        </p>
       </div>
 
-      <StatusLine radio={radio} />
+      {started ? <Transport radio={radio} /> : null}
+
+      <div className="tools">
+        {started ? <Like radio={radio} likes={likes} /> : null}
+        <Volume radio={radio} />
+        {children}
+      </div>
+
+      {started ? <Progress radio={radio} /> : null}
       <Announcer radio={radio} />
     </section>
   )
 }
 
-const Equalizer = ({ on }: { on: boolean }) => (
-  <span className="eq" data-on={on || undefined} aria-hidden="true">
-    <i />
-    <i />
-    <i />
-    <i />
-  </span>
-)
+const Transport = ({ radio }: { radio: Radio }) => {
+  const disabled = useStore(radio.state, (s) => s.track === null)
+  const status = useStore(radio.state, (s) => s.status)
+  const showPause = status !== 'paused'
+
+  return (
+    <div className="transport">
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={radio.previous}
+        disabled={disabled}
+        aria-label="Pista anterior"
+        aria-keyshortcuts="ArrowLeft"
+        title="Anterior (←)"
+      >
+        <PrevIcon />
+      </button>
+      <button
+        type="button"
+        className="icon-btn play-btn"
+        onClick={radio.toggle}
+        disabled={disabled}
+        aria-label={showPause ? 'Pausar' : 'Reproducir'}
+        aria-keyshortcuts="Space"
+        aria-busy={status === 'loading' || undefined}
+        title={showPause ? 'Pausar (espacio)' : 'Reproducir (espacio)'}
+      >
+        {showPause ? <PauseIcon /> : <PlayIcon />}
+      </button>
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={radio.next}
+        disabled={disabled}
+        aria-label="Pista siguiente"
+        aria-keyshortcuts="ArrowRight"
+        title="Siguiente (→)"
+      >
+        <NextIcon />
+      </button>
+    </div>
+  )
+}
+
+const Like = ({ radio, likes }: { radio: Radio; likes: Likes }) => {
+  const track = useStore(radio.state, (s) => s.track)
+  const liked = useStore(likes.store, (s) => (track ? s.liked[track.id] === true : false))
+
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      disabled={!track}
+      aria-pressed={liked}
+      aria-label={track ? `Favorita: ${track.title}` : 'Favorita'}
+      aria-keyshortcuts="L"
+      title={liked ? 'Quitar de favoritas (L)' : 'Guardar en favoritas (L)'}
+      onClick={() => track && likes.toggle(track.id)}
+    >
+      {liked ? <HeartIcon /> : <HeartOutlineIcon />}
+    </button>
+  )
+}
+
+const canSetVolume = supportsVolumeControl()
+
+const Volume = ({ radio }: { radio: Radio }) => {
+  const volume = useStore(radio.state, (s) => s.volume)
+  const muted = useStore(radio.state, (s) => s.muted)
+  const level = muted ? 0 : Math.round(volume * 100)
+
+  return (
+    <div className="volume">
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={radio.toggleMute}
+        aria-label={level === 0 ? 'Activar sonido' : 'Silenciar'}
+        aria-keyshortcuts="M"
+        title={level === 0 ? 'Activar sonido (M)' : 'Silenciar (M)'}
+      >
+        {level === 0 ? <MutedIcon /> : <SpeakerIcon />}
+      </button>
+      {canSetVolume ? (
+        <input
+          className="range"
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={level}
+          aria-label="Volumen"
+          aria-valuetext={level === 0 ? 'silenciado' : `${level}%`}
+          aria-keyshortcuts="ArrowUp ArrowDown Shift+ArrowUp Shift+ArrowDown"
+          title="Volumen (↑ ↓, mayús + ↓ al mínimo, mayús + ↑ lo recupera)"
+          style={{ '--fill': `${level}%` } as CSSProperties}
+          onChange={(event) => radio.setVolume(Number(event.target.value) / 100)}
+        />
+      ) : null}
+    </div>
+  )
+}
 
 /** The only component that re-renders on every timeupdate. */
 const Progress = ({ radio }: { radio: Radio }) => {
@@ -83,7 +181,7 @@ const Progress = ({ radio }: { radio: Radio }) => {
   }
 
   return (
-    <div className="progress">
+    <div className="progress" style={{ '--fill': fill } as CSSProperties}>
       <input
         className="range"
         type="range"
@@ -92,145 +190,28 @@ const Progress = ({ radio }: { radio: Radio }) => {
         step={1}
         value={Math.min(value, max)}
         disabled={!hasTrack}
-        aria-label="Seek"
-        aria-valuetext={`${spokenTime(value)} of ${spokenTime(duration)}`}
-        style={{ '--fill': fill } as CSSProperties}
+        aria-label="Posición de la pista"
+        aria-valuetext={`${spokenTime(value)} de ${spokenTime(duration)}`}
         onChange={onChange}
         onPointerUp={commit}
         onKeyUp={commit}
         onBlur={commit}
       />
-      <div className="times" aria-hidden="true">
-        <span>{formatTime(value)}</span>
-        <span>{formatTime(duration)}</span>
-      </div>
+      <span className="progress-time" aria-hidden="true">
+        {formatTime(value)} / {formatTime(duration)}
+      </span>
     </div>
   )
 }
 
-const Controls = ({ radio, likes }: Props) => {
-  const track = useStore(radio.state, (s) => s.track)
-  const status = useStore(radio.state, (s) => s.status)
-  const liked = useStore(likes.store, (s) => (track ? s.liked[track.id] === true : false))
-  const count = useStore(likes.store, (s) => (track ? (s.counts[track.id] ?? 0) : 0))
-  const disabled = !track
-  const busy = status === 'loading'
-  const showPause = status !== 'paused'
-
-  return (
-    <div className="controls">
-      <button type="button" className="ctrl" onClick={radio.previous} disabled={disabled} aria-label="Previous track" aria-keyshortcuts="ArrowLeft">
-        <PrevIcon />
-      </button>
-      <button
-        type="button"
-        className="ctrl play"
-        onClick={radio.toggle}
-        disabled={disabled}
-        aria-label={showPause ? 'Pause' : 'Play'}
-        aria-keyshortcuts="Space"
-        aria-busy={busy || undefined}
-        data-busy={busy || undefined}
-      >
-        {showPause ? <PauseIcon /> : <PlayIcon />}
-      </button>
-      <button type="button" className="ctrl" onClick={radio.next} disabled={disabled} aria-label="Next track" aria-keyshortcuts="ArrowRight">
-        <NextIcon />
-      </button>
-      <button
-        type="button"
-        className="ctrl like"
-        disabled={disabled}
-        aria-pressed={liked}
-        aria-label={track ? `Like ${track.title}, ${count} ${count === 1 ? 'like' : 'likes'}` : 'Like'}
-        aria-keyshortcuts="L"
-        onClick={() => track && likes.toggle(track.id, () => radio.notify('could not save your like — try again'))}
-      >
-        {liked ? <HeartIcon /> : <HeartOutlineIcon />}
-        <span className="count" aria-hidden="true">{count}</span>
-      </button>
-    </div>
-  )
-}
-
-const canSetVolume = supportsVolumeControl()
-
-const Volume = ({ radio }: { radio: Radio }) => {
-  const volume = useStore(radio.state, (s) => s.volume)
-  const muted = useStore(radio.state, (s) => s.muted)
-  const level = muted ? 0 : Math.round(volume * 100)
-
-  return (
-    <div className="volume">
-      <button type="button" className="ctrl small" onClick={radio.toggleMute} aria-pressed={muted} aria-label="Mute" aria-keyshortcuts="M">
-        {muted || level === 0 ? <MutedIcon /> : <SpeakerIcon />}
-      </button>
-      {canSetVolume ? (
-        <input
-          className="range volume-range"
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={level}
-          aria-label="Volume"
-          aria-valuetext={muted ? 'muted' : `${level}%`}
-          style={{ '--fill': `${level}%` } as CSSProperties}
-          onChange={(event) => radio.setVolume(Number(event.target.value) / 100)}
-        />
-      ) : null}
-      <span className="volume-value" aria-hidden="true">{muted ? 'mute' : level}</span>
-    </div>
-  )
-}
-
-const ShareButton = ({ radio }: { radio: Radio }) => {
-  const track = useStore(radio.state, (s) => s.track)
-  if (!track) return null
-
-  const share = async () => {
-    const url = radio.shareUrl(track.id)
-    try {
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-        await navigator.share({ title: `${track.title} · ship.fm`, url })
-        return
-      }
-      await navigator.clipboard.writeText(url)
-      radio.notify('link copied')
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      radio.notify(url, 8000)
-    }
-  }
-
-  return (
-    <button type="button" className="text-button" onClick={share} aria-label={`Share a link to ${track.title}`}>
-      share ↗
-    </button>
-  )
-}
-
-const StatusLine = ({ radio }: { radio: Radio }) => {
-  const notice = useStore(radio.state, (s) => s.notice)
-  const buffering = useStore(radio.state, (s) => s.buffering && s.status !== 'paused')
-  const started = useStore(radio.state, (s) => s.started)
-  const hasTrack = useStore(radio.state, (s) => s.track !== null)
-  const text = notice ?? (buffering ? 'buffering…' : !started && hasTrack ? 'press play to tune in' : '')
-
-  return (
-    <p className="status" role="status">
-      {text}
-    </p>
-  )
-}
-
-/** Announces track changes to screen readers once the listener is listening. */
 const Announcer = ({ radio }: { radio: Radio }) => {
   const [message, setMessage] = useState('')
   useEffect(
     () =>
       radio.on('trackchange', ({ track, reason }) => {
-        if (reason !== 'init' && reason !== 'restore' && reason !== 'share') setMessage(`Now playing: ${track.title}`)
+        if (reason !== 'init' && reason !== 'restore' && reason !== 'share') {
+          setMessage(`Sonando ahora: ${track.title}${track.artist ? ` de ${track.artist}` : ''}`)
+        }
       }),
     [radio],
   )

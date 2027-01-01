@@ -1,13 +1,12 @@
 import { formatTag } from '../lib/format.ts'
 import type { Radio } from './radio.ts'
 
-const BASE_TITLE = 'ship.fm — instrumental radio for deep focus'
-
 /**
  * Keeps the OS media controls (lock screen, media keys, headphones) and the
  * tab title in sync with the radio.
  */
 export const connectMediaSession = (radio: Radio): void => {
+  const pageTitle = document.title
   const mediaSession = 'mediaSession' in navigator ? navigator.mediaSession : null
 
   if (mediaSession) {
@@ -43,16 +42,17 @@ export const connectMediaSession = (radio: Radio): void => {
   let lastStatus: string | null = null
 
   const sync = () => {
-    const { track, status } = radio.state.get()
+    const { track, status, started } = radio.state.get()
     const playing = status === 'playing'
-    document.title = track ? `${playing ? '▶ ' : ''}${track.title} · ship.fm` : BASE_TITLE
+    // Until the music starts the title belongs to the page: it is the one search engines read.
+    document.title = track && started ? `${playing ? '▶ ' : ''}${track.title} · sudo.fm` : pageTitle
 
     if (!mediaSession) return
     if (track && track.id !== lastTrackId) {
       lastTrackId = track.id
       mediaSession.metadata = new MediaMetadata({
         title: track.title,
-        artist: 'ship.fm',
+        artist: track.artist ? `${track.artist} · sudo.fm` : 'sudo.fm',
         album: [...track.genres, ...track.moods].map(formatTag).join(' · '),
         artwork: [
           { src: '/artwork-512.png', sizes: '512x512', type: 'image/png' },

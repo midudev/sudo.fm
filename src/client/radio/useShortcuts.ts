@@ -1,8 +1,22 @@
 import { useEffect } from 'react'
 import type { Likes } from '../likes.ts'
+import type { Ambience } from '../player/ambience.ts'
 import type { Radio } from '../player/radio.ts'
 
-const TEXT_INPUT_TYPES = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number', 'date', 'time', 'datetime-local', 'month', 'week'])
+const TEXT_INPUT_TYPES = new Set([
+  'text',
+  'search',
+  'email',
+  'url',
+  'tel',
+  'password',
+  'number',
+  'date',
+  'time',
+  'datetime-local',
+  'month',
+  'week',
+])
 
 const isTyping = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false
@@ -10,19 +24,29 @@ const isTyping = (target: EventTarget | null): boolean => {
   return target instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(target.type)
 }
 
+interface ExtraActions {
+  ambience: Ambience
+  cycleScene: () => void
+  toggleCrt: () => void
+  toggleTracks: () => void
+}
+
 /**
- * Space play/pause · ← previous · → next · L like · M mute.
- * Never while typing; arrows are left to sliders; Space/Enter are left to a
- * keyboard-focused button so keyboard users can still activate it.
+ * Space play/pause · ← previous · → next · ↑ ↓ volume · ⇧↓ lowest volume · ⇧↑ back from it · L like · M mute
+ * R rain · C cafe · F fireplace · V vinyl · S scene · E CRT · T tracklist.
  */
-export const useShortcuts = (radio: Radio, likes: Likes) => {
+export const useShortcuts = (radio: Radio, likes: Likes, extra: ExtraActions) => {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+      // Holding a key only makes sense for the volume.
+      if (event.repeat && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
       const target = event.target
       if (isTyping(target)) return
       const onSlider = target instanceof HTMLInputElement && target.type === 'range'
-      const onKeyboardFocusedButton = target instanceof HTMLButtonElement && target.matches(':focus-visible')
+      const pressable =
+        target instanceof HTMLButtonElement || (target instanceof HTMLInputElement && target.type === 'checkbox')
+      const onKeyboardFocusedButton = pressable && target.matches(':focus-visible')
 
       let handled = true
       switch (event.key) {
@@ -38,15 +62,59 @@ export const useShortcuts = (radio: Radio, likes: Likes) => {
           if (onSlider) return
           radio.previous()
           break
+        case 'ArrowUp':
+          if (event.shiftKey) {
+            radio.restoreVolume()
+            break
+          }
+          if (onSlider) return
+          radio.nudgeVolume(0.05)
+          break
+        case 'ArrowDown':
+          if (event.shiftKey) {
+            radio.minimizeVolume()
+            break
+          }
+          if (onSlider) return
+          radio.nudgeVolume(-0.05)
+          break
         case 'l':
         case 'L': {
           const track = radio.state.get().track
-          if (track) likes.toggle(track.id, () => radio.notify('could not save your like — try again'))
+          if (track) likes.toggle(track.id)
           break
         }
         case 'm':
         case 'M':
           radio.toggleMute()
+          break
+        case 'r':
+        case 'R':
+          extra.ambience.toggle('rain')
+          break
+        case 'c':
+        case 'C':
+          extra.ambience.toggle('cafe')
+          break
+        case 'v':
+        case 'V':
+          extra.ambience.toggle('vinyl')
+          break
+        case 'f':
+        case 'F':
+          extra.ambience.toggle('fire')
+          break
+        case 's':
+        case 'S':
+          extra.cycleScene()
+          break
+        case 'e':
+        case 'E':
+          extra.toggleCrt()
+          break
+        case 't':
+        case 'T':
+          extra.toggleTracks()
           break
         default:
           handled = false
@@ -55,5 +123,5 @@ export const useShortcuts = (radio: Radio, likes: Likes) => {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [radio, likes])
+  }, [radio, likes, extra])
 }

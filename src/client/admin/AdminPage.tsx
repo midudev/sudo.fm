@@ -40,7 +40,7 @@ export const AdminPage = () => {
   const load = useCallback(() => fetchReport().then(setState), [])
 
   useEffect(() => {
-    document.title = 'admin · ship.fm'
+    document.title = 'admin · sudo.fm'
     const robots = document.createElement('meta')
     robots.name = 'robots'
     robots.content = 'noindex, nofollow'
@@ -58,7 +58,7 @@ export const AdminPage = () => {
   return (
     <div className="admin">
       <header className="admin-top">
-        <a className="logo" href="/">ship.fm</a>
+        <a className="logo" href="/">sudo.fm</a>
         <span className="admin-crumb">/ admin</span>
         {state.kind === 'ready' ? (
           <span className="admin-meta">

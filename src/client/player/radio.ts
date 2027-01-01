@@ -1,6 +1,6 @@
 /**
- * The radio: one stable <audio> element created outside React, the queue
- * (history, upcoming pick, recent tracks) and persistence. React only
+ * The radio: the audio (stable <audio> elements created outside React), the
+ * queue (history, upcoming pick, recent tracks) and persistence. React only
  * subscribes to it, so re-renders can never restart the audio.
  *
  * It knows nothing about analytics: it emits lifecycle events that the
@@ -8,22 +8,27 @@
  */
 import { pickNextTrack } from '../../shared/ranking.ts'
 import type { PublicTrack } from '../../shared/types.ts'
+import { CHANNEL_PARAM, TRACK_PARAM, trackUrl } from '../../shared/site.ts'
+import { filterTracksByVibe, isVibeId, parseVibeId, trackMatchesVibe, type VibeId } from '../../shared/vibes.ts'
+import { volumeToGain } from '../../shared/volume.ts'
 import { createEmitter, createStore } from '../lib/store.ts'
-import { local, session } from '../lib/storage.ts'
+import { local } from '../lib/storage.ts'
+import { createDecks } from './decks.ts'
 
 export type PlayerStatus = 'paused' | 'loading' | 'playing'
-export type ChangeReason = 'init' | 'restore' | 'share' | 'next' | 'previous' | 'auto' | 'error'
+export type ChangeReason = 'init' | 'restore' | 'share' | 'next' | 'previous' | 'auto' | 'error' | 'pick'
 
 export interface RadioState {
   ready: boolean
   track: PublicTrack | null
+  vibe: VibeId
   status: PlayerStatus
   buffering: boolean
   /** Playback has started at least once in this page. */
   started: boolean
   volume: number
   muted: boolean
-  /** Short, discreet status message ("signal lost — retuning…"). */
+  /** Short, discreet status message ("Señal perdida. Resintonizando…"). */
   notice: string | null
 }
 
@@ -51,11 +56,22 @@ interface LastListen {
 const RESTORE_WINDOW_MS = 6 * 3_600_000
 const PREFETCH_BEFORE_END_S = 20
 const MAX_CONSECUTIVE_ERRORS = 3
+/** Crossfade when somebody changes track, and when a track reaches its end. */
+const FADE_SKIP_S = 1.2
+const FADE_END_S = 2.5
 
-const NOTICE_PRESS_PLAY = 'press play to tune in'
-const NOTICE_RETUNING = 'signal lost — retuning…'
+const NOTICE_PRESS_PLAY = 'Pulsa play o la barra espaciadora para escuchar'
+const NOTICE_RETUNING = 'Señal perdida. Resintonizando…'
+
+/** Position of the slider for somebody new: about 77 % of the gain. */
+const DEFAULT_VOLUME = 0.9
+/** The lowest step that still sounds. */
+const MIN_VOLUME = 0.05
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+/** Signs that somebody is about to press play. Until then, a visit downloads no music. */
+const INTENT_EVENTS = ['pointermove', 'pointerdown', 'keydown'] as const
 
 export const supportsVolumeControl = (): boolean => {
   // iOS ignores element volume: there we only offer mute.
@@ -68,21 +84,25 @@ export type Radio = ReturnType<typeof createRadio>
 
 export const createRadio = (tracks: readonly PublicTrack[]) => {
   const byId = new Map(tracks.map((track) => [track.id, track]))
-  const audio = new Audio()
-  audio.preload = 'metadata'
+  const decks = createDecks({ createAudio: () => new Audio(), canFade: supportsVolumeControl() })
 
   const storedVolume = local.get<number>('volume')
-  audio.volume = typeof storedVolume === 'number' ? clamp(storedVolume, 0, 1) : 0.8
-  audio.muted = local.get<boolean>('muted') === true
+  const preferredVolume = typeof storedVolume === 'number' ? clamp(storedVolume, 0, 1) : DEFAULT_VOLUME
+  // Without volume control the music always plays at full volume, and the ambience has to match it.
+  const initialVolume = decks.canFade ? preferredVolume : 1
+  const initialMuted = local.get<boolean>('muted') === true
+  decks.setOutput(volumeToGain(initialVolume), initialMuted)
+  const initialVibe = parseVibeId(local.get<string>('vibe'))
 
   const state = createStore<RadioState>({
     ready: false,
     track: null,
+    vibe: initialVibe,
     status: 'paused',
     buffering: false,
     started: false,
-    volume: audio.volume,
-    muted: audio.muted,
+    volume: initialVolume,
+    muted: initialMuted,
     notice: null,
   })
   const time = createStore<TimeState>({ position: 0, duration: 0 })
@@ -91,11 +111,10 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
   const back: string[] = []
   const forward: string[] = []
   const failed = new Set<string>()
-  let recent: string[] = (session.get<string[]>('recent') ?? []).filter((id) => byId.has(id))
+  /** Every play, oldest first. Kept between visits so each one goes on through the catalog. */
+  let recent: string[] = (local.get<string[]>('recent') ?? []).filter((id) => byId.has(id))
   let upcoming: string | null = null
-  let upcomingRequest: AbortController | null = null
   let pendingSeek: number | null = null
-  let prefetcher: HTMLAudioElement | null = null
   let prefetched: string | null = null
   let consecutiveErrors = 0
   let lastPersist = 0
@@ -112,14 +131,16 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
   const persistLast = () => {
     const track = current()
     if (!track) return
-    local.set('last', { id: track.id, position: audio.currentTime || 0, at: Date.now() } satisfies LastListen)
+    local.set('last', { id: track.id, position: pendingSeek ?? (decks.active.currentTime || 0), at: Date.now() } satisfies LastListen)
   }
 
   // ─── Selection ────────────────────────────────────────────────────────────
 
+  const activePool = () => filterTracksByVibe(tracks, state.get().vibe)
+
   const localPick = (): string | null =>
     pickNextTrack(
-      tracks.map((t) => ({
+      activePool().map((t) => ({
         id: t.id,
         createdAt: t.createdAt,
         stats: { impressions: 0, starts: 0, sessions: 0, validPlays: 0, listenSeconds: 0, skips10: 0, skips30: 0, completions: 0, replays: 0, likes: 0, unlikes: 0, duration: t.duration },
@@ -127,29 +148,9 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
       { current: current()?.id ?? null, recent, exclude: [...failed] },
     )?.id ?? null
 
-  const fetchPick = async (signal: AbortSignal): Promise<string | null> => {
-    const params = new URLSearchParams()
-    const track = current()
-    if (track) params.set('current', track.id)
-    if (recent.length) params.set('recent', recent.slice(-10).join(','))
-    if (failed.size) params.set('exclude', [...failed].join(','))
-    const response = await fetch(`/api/next?${params}`, { signal })
-    if (!response.ok) return null
-    const { id } = (await response.json()) as { id?: string }
-    return id && byId.has(id) && !failed.has(id) ? id : null
-  }
-
-  /** Asks the server for the next pick in advance so "next" is instant. */
+  /** Picks the next track locally in 0 ms with zero backend calls. */
   const refreshUpcoming = () => {
-    upcomingRequest?.abort()
-    upcoming = null
-    const controller = new AbortController()
-    upcomingRequest = controller
-    fetchPick(controller.signal)
-      .then((id) => {
-        if (upcomingRequest === controller) upcoming = id
-      })
-      .catch(() => {})
+    upcoming = localPick()
   }
 
   const peekNext = (): string | null => {
@@ -158,17 +159,28 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     return upcoming && upcoming !== current()?.id && !failed.has(upcoming) ? upcoming : null
   }
 
+  const secondsLeft = (track: PublicTrack) => {
+    const { duration, currentTime } = decks.active
+    return (Number.isFinite(duration) ? duration : track.duration) - currentTime
+  }
+
   // Warm the next file only when it is about to be needed (end of the track).
   const maybePrefetch = () => {
     const track = current()
-    if (!track || audio.paused) return
-    const remaining = (Number.isFinite(audio.duration) ? audio.duration : track.duration) - audio.currentTime
-    if (remaining > PREFETCH_BEFORE_END_S) return
+    if (!track || decks.active.paused || secondsLeft(track) > PREFETCH_BEFORE_END_S) return
     const nextId = peekNext()
     if (!nextId || nextId === prefetched) return
-    prefetched = nextId
-    prefetcher ??= Object.assign(new Audio(), { preload: 'auto', muted: true })
-    prefetcher.src = byId.get(nextId)!.src
+    if (decks.cue(byId.get(nextId)!.src)) prefetched = nextId
+  }
+
+  /** The next track comes in over the last seconds of this one. */
+  const maybeCrossfade = () => {
+    const track = current()
+    const { paused, seeking, currentTime } = decks.active
+    if (!decks.canFade || !track || paused || seeking || secondsLeft(track) > FADE_END_S) return
+    if (!(peekNext() ?? localPick())) return
+    events.emit('ended', { position: currentTime })
+    next('auto')
   }
 
   // ─── Playback ─────────────────────────────────────────────────────────────
@@ -176,15 +188,22 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
   const startPlayback = () => {
     const track = current()
     if (!track) return
+    const audio = decks.active
     if (audio.error) {
       failed.delete(track.id)
       audio.src = track.src
     }
+    const { started } = state.get()
+    if (!started) decks.unlock()
     state.set({ status: 'loading', started: true })
     audio.play().catch((error: unknown) => {
+      if (audio !== decks.active) return
       if (error instanceof DOMException && error.name === 'AbortError') return
       state.set({ status: 'paused', buffering: false })
-      if (error instanceof DOMException && error.name === 'NotAllowedError') notify(NOTICE_PRESS_PLAY)
+      if (!(error instanceof DOMException && error.name === 'NotAllowedError')) return
+      // The start screen already asks for the click.
+      if (started) notify(NOTICE_PRESS_PLAY)
+      else state.set({ started: false })
     })
   }
 
@@ -193,12 +212,13 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     events.emit('trackchange', { track, previous, reason })
 
     pendingSeek = position > 0 ? position : null
-    audio.src = track.src
-    time.set({ position, duration: track.duration })
+    decks.load(track.src, play ? (reason === 'auto' ? FADE_END_S : FADE_SKIP_S) : 0)
+    const { duration } = decks.active
+    time.set({ position, duration: Number.isFinite(duration) ? duration : track.duration })
     state.set({ track, status: play ? 'loading' : 'paused', buffering: false })
 
-    recent = [...recent.filter((id) => id !== track.id), track.id].slice(-20)
-    session.set('recent', recent)
+    recent = [...recent.filter((id) => id !== track.id), track.id]
+    local.set('recent', recent)
     persistLast()
     prefetched = null
     refreshUpcoming()
@@ -214,12 +234,49 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     return null
   }
 
+  const playTrack = (trackId: string) => {
+    const target = byId.get(trackId)
+    if (!target) return
+    const cur = current()
+    if (cur?.id === target.id) {
+      if (decks.active.paused) startPlayback()
+      return
+    }
+    if (cur) {
+      back.push(cur.id)
+      if (back.length > 100) back.shift()
+    }
+    forward.length = 0
+    failed.delete(target.id)
+    setTrack(target, 'pick', { play: true })
+  }
+
+  const setVibe = (nextVibe: VibeId) => {
+    if (state.get().vibe === nextVibe) return
+    local.set('vibe', nextVibe)
+    state.set({ vibe: nextVibe })
+    forward.length = 0
+    prefetched = null
+    const cur = current()
+    const wasPlaying = state.get().status !== 'paused'
+    if (cur && !trackMatchesVibe(cur, nextVibe)) {
+      const id = localPick()
+      if (id && id !== cur.id) {
+        back.push(cur.id)
+        if (back.length > 100) back.shift()
+        setTrack(byId.get(id)!, 'next', { play: wasPlaying })
+        return
+      }
+    }
+    refreshUpcoming()
+  }
+
   const next = (reason: 'next' | 'auto' | 'error' = 'next', play = true) => {
     const track = current()
     const id = popPlayable(forward) ?? peekNext() ?? localPick()
     if (!id) {
       state.set({ status: 'paused' })
-      notify('off air', 0)
+      notify('Fuera del aire', 0)
       return
     }
     if (track) back.push(track.id)
@@ -234,7 +291,7 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     const id = popPlayable(back)
     if (!id) {
       seek(0)
-      if (audio.paused) startPlayback()
+      if (decks.active.paused) startPlayback()
       return
     }
     forward.push(track.id)
@@ -242,107 +299,156 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
   }
 
   const play = () => {
-    if (current() && audio.paused) startPlayback()
+    if (current() && decks.active.paused) startPlayback()
   }
 
   const pause = () => {
-    if (!audio.paused) audio.pause()
+    decks.hush()
+    if (!decks.active.paused) decks.active.pause()
   }
 
-  const toggle = () => (audio.paused ? play() : pause())
+  const toggle = () => (decks.active.paused ? play() : pause())
 
   const seek = (seconds: number) => {
     const track = current()
     if (!track) return
+    const audio = decks.active
     const duration = Number.isFinite(audio.duration) ? audio.duration : track.duration
     audio.currentTime = clamp(seconds, 0, Math.max(0, duration - 0.25))
     time.set({ position: audio.currentTime })
   }
 
+  const setOutput = (volume: number, muted: boolean) => {
+    decks.setOutput(volumeToGain(volume), muted)
+    state.set({ volume, muted })
+    local.set('volume', volume)
+    local.set('muted', muted)
+  }
+
   const setVolume = (volume: number) => {
-    audio.volume = clamp(volume, 0, 1)
-    if (audio.volume > 0 && audio.muted) audio.muted = false
-    local.set('volume', audio.volume)
+    const level = clamp(volume, 0, 1)
+    setOutput(level, level > 0 ? false : state.get().muted)
+  }
+
+  const notifyVolume = () => notify(`Volumen ${Math.round(state.get().volume * 100)} %`, 1200)
+
+  /** One keyboard step. Turning it down while muted stays silent. */
+  const nudgeVolume = (step: number) => {
+    const { volume, muted } = state.get()
+    if (muted && step < 0) return
+    setVolume(Math.round((volume + step) * 20) / 20)
+    notifyVolume()
+  }
+
+  /** As low as it goes while it still sounds, also when it was muted. */
+  const minimizeVolume = () => {
+    const { volume } = state.get()
+    if (volume > MIN_VOLUME) local.set('volumeBefore', volume)
+    setVolume(MIN_VOLUME)
+    notifyVolume()
+  }
+
+  /** Back to the volume there was before minimizing it. It only ever turns it up. */
+  const restoreVolume = () => {
+    const before = local.get<number>('volumeBefore')
+    if (typeof before !== 'number' || before <= state.get().volume) return
+    local.set('volumeBefore', null)
+    setVolume(before)
+    notifyVolume()
   }
 
   const toggleMute = () => {
-    audio.muted = !audio.muted
-    if (!audio.muted && audio.volume === 0) audio.volume = 0.5
-    local.set('muted', audio.muted)
+    const { volume, muted } = state.get()
+    setOutput(muted && volume === 0 ? 0.5 : volume, !muted)
   }
 
   // ─── Media element events ─────────────────────────────────────────────────
 
-  audio.addEventListener('playing', () => {
-    consecutiveErrors = 0
-    state.set({ status: 'playing', buffering: false, started: true })
-    const { notice } = state.get()
-    if (notice === NOTICE_PRESS_PLAY || notice === NOTICE_RETUNING) notify(null)
-    events.emit('playing', { position: audio.currentTime })
-  })
-  audio.addEventListener('pause', () => {
-    if (audio.ended) return
-    state.set({ status: 'paused', buffering: false })
-    persistLast()
-    events.emit('pause', { position: audio.currentTime })
-  })
-  audio.addEventListener('waiting', () => state.set({ buffering: true }))
-  audio.addEventListener('canplay', () => state.set({ buffering: false }))
-  audio.addEventListener('loadedmetadata', () => {
-    if (Number.isFinite(audio.duration)) time.set({ duration: audio.duration })
-    if (pendingSeek !== null) {
-      const target = pendingSeek
-      pendingSeek = null
-      seek(target)
-    }
-  })
-  audio.addEventListener('timeupdate', () => {
-    time.set({ position: audio.currentTime })
-    if (audio.paused) return
-    events.emit('progress', { position: audio.currentTime, rate: audio.playbackRate })
-    maybePrefetch()
-    if (Date.now() - lastPersist > 5000) {
-      lastPersist = Date.now()
-      persistLast()
-    }
-  })
-  audio.addEventListener('seeking', () => events.emit('seeking', {}))
-  audio.addEventListener('seeked', () => events.emit('seeked', { position: audio.currentTime, playing: !audio.paused }))
-  audio.addEventListener('ended', () => {
-    events.emit('ended', { position: audio.currentTime })
-    next('auto')
-  })
-  audio.addEventListener('volumechange', () => state.set({ volume: audio.volume, muted: audio.muted }))
-  audio.addEventListener('error', () => {
-    const track = current()
-    if (!track || !audio.getAttribute('src')) return
-    const wasPlaying = state.get().status !== 'paused'
-    failed.add(track.id)
-    consecutiveErrors++
-    if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS || failed.size >= tracks.length) {
+  for (const audio of decks.elements) {
+    // A track that is fading out no longer has a say.
+    const on = (type: keyof HTMLMediaElementEventMap, handler: () => void) =>
+      audio.addEventListener(type, () => {
+        if (audio === decks.active) handler()
+      })
+
+    on('playing', () => {
+      consecutiveErrors = 0
+      state.set({ status: 'playing', buffering: false, started: true })
+      const { notice } = state.get()
+      if (notice === NOTICE_PRESS_PLAY || notice === NOTICE_RETUNING) notify(null)
+      events.emit('playing', { position: audio.currentTime })
+    })
+    on('pause', () => {
+      if (audio.ended || !audio.paused) return
       state.set({ status: 'paused', buffering: false })
-      notify('signal lost — check your connection and press play', 0)
-      return
-    }
-    notify(NOTICE_RETUNING)
-    setTimeout(() => next('error', wasPlaying), 1200)
-  })
+      persistLast()
+      events.emit('pause', { position: audio.currentTime })
+    })
+    on('waiting', () => state.set({ buffering: true }))
+    on('canplay', () => state.set({ buffering: false }))
+    on('loadedmetadata', () => {
+      if (Number.isFinite(audio.duration)) time.set({ duration: audio.duration })
+      if (pendingSeek !== null) {
+        const target = pendingSeek
+        pendingSeek = null
+        seek(target)
+      }
+    })
+    on('timeupdate', () => {
+      time.set({ position: audio.currentTime })
+      if (audio.paused) return
+      events.emit('progress', { position: audio.currentTime, rate: audio.playbackRate })
+      maybePrefetch()
+      maybeCrossfade()
+      if (Date.now() - lastPersist > 5000) {
+        lastPersist = Date.now()
+        persistLast()
+      }
+    })
+    on('seeking', () => events.emit('seeking', {}))
+    on('seeked', () => events.emit('seeked', { position: audio.currentTime, playing: !audio.paused }))
+    on('ended', () => {
+      events.emit('ended', { position: audio.currentTime })
+      next('auto')
+    })
+    on('error', () => {
+      const track = current()
+      if (!track || !audio.getAttribute('src')) return
+      const wasPlaying = state.get().status !== 'paused'
+      failed.add(track.id)
+      consecutiveErrors++
+      if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS || failed.size >= tracks.length) {
+        state.set({ status: 'paused', buffering: false })
+        notify('Señal perdida. Revisa tu conexión y pulsa play.', 0)
+        return
+      }
+      notify(NOTICE_RETUNING)
+      setTimeout(() => next('error', wasPlaying), 1200)
+    })
+  }
 
   window.addEventListener('pagehide', persistLast)
 
   // ─── Initial track ────────────────────────────────────────────────────────
 
-  /** Picks the first track: shared link > recent session > server pick. Never autoplays. */
+  /** Picks the first track: shared link > recent session > ranking. Never autoplays. */
   const init = async () => {
     if (state.get().ready || tracks.length === 0) {
       state.set({ ready: true })
       return
     }
     const url = new URL(window.location.href)
-    const shared = url.searchParams.get('track')
-    if (shared !== null) {
-      url.searchParams.delete('track')
+    const shared = url.searchParams.get(TRACK_PARAM)
+    const channel = url.searchParams.get(CHANNEL_PARAM)
+    if (shared !== null || channel !== null) {
+      url.searchParams.delete(TRACK_PARAM)
+      url.searchParams.delete(CHANNEL_PARAM)
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+    }
+
+    if (isVibeId(channel)) {
+      local.set('vibe', channel)
+      state.set({ vibe: channel })
     }
 
     const sharedTrack = shared ? byId.get(shared) : undefined
@@ -351,21 +457,20 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
 
     if (sharedTrack) {
       setTrack(sharedTrack, 'share', { play: false })
-    } else if (lastTrack && last && Date.now() - last.at < RESTORE_WINDOW_MS && last.position < lastTrack.duration - 20) {
+    } else if (lastTrack && last && trackMatchesVibe(lastTrack, state.get().vibe) && Date.now() - last.at < RESTORE_WINDOW_MS && last.position < lastTrack.duration - 20) {
       setTrack(lastTrack, 'restore', { play: false, position: last.position })
     } else {
-      const controller = new AbortController()
-      const timeout = setTimeout(() => controller.abort(), 1500)
-      const id = (await fetchPick(controller.signal).catch(() => null)) ?? localPick()
-      clearTimeout(timeout)
+      const id = localPick()
       if (id) setTrack(byId.get(id)!, 'init', { play: false })
     }
-    if (shared && !sharedTrack) notify('that track is off air — tuned to another one', 6000)
+    if (shared && !sharedTrack) notify('Esa pista no está disponible. Sintonizando otra.', 6000)
     state.set({ ready: true })
+    for (const type of INTENT_EVENTS) window.addEventListener(type, decks.warm, { once: true, passive: true })
   }
 
   return {
     tracks,
+    audioElements: decks.elements,
     state,
     time,
     on: events.on,
@@ -375,11 +480,16 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     toggle,
     next: () => next('next'),
     previous,
+    playTrack,
+    setVibe,
     seek,
     setVolume,
+    nudgeVolume,
+    minimizeVolume,
+    restoreVolume,
     toggleMute,
     notify,
     /** Absolute link that opens the radio on `trackId`. */
-    shareUrl: (trackId: string) => `${window.location.origin}/?track=${encodeURIComponent(trackId)}`,
+    shareUrl: (trackId: string) => `${window.location.origin}${trackUrl(trackId)}`,
   }
 }

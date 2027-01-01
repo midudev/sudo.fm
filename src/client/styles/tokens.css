@@ -1,0 +1,50 @@
+/* Shared by the radio and the plain pages. The fonts are Latin subsets (see README). */
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/geist-mono-400-latin.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Pixel';
+  src: url('/fonts/geist-pixel-latin.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* System fonts with the measures of ours, so nothing moves when they arrive. */
+@font-face {
+  font-family: 'Geist Mono Fallback';
+  src: local('Menlo'), local('Roboto Mono'), local('Droid Sans Mono'), local('DejaVu Sans Mono'), local('Liberation Mono'), local('Courier New');
+  ascent-override: 100.5%;
+  descent-override: 29.5%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Geist Pixel Fallback';
+  src: local('Arial'), local('Roboto'), local('Liberation Sans'), local('Helvetica Neue');
+  size-adjust: 102%;
+  ascent-override: 98.5%;
+  descent-override: 28.9%;
+  line-gap-override: 0%;
+}
+
+/* One ink over the scene. All the color on the page belongs to the pixel art. */
+:root {
+  color-scheme: dark;
+
+  --night: #0d0b18;
+  --ink: #f6efe2;
+  --ink-2: rgb(246 239 226 / 0.68);
+  --line: rgb(246 239 226 / 0.2);
+
+  --mono: 'Geist Mono', 'Geist Mono Fallback', ui-monospace, Consolas, monospace;
+  --pixel: 'Geist Pixel', 'Geist Pixel Fallback', ui-monospace, monospace;
+
+  --pad: clamp(20px, 3vw, 40px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
