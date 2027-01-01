@@ -1,5 +1,6 @@
 import { createScope, el } from '../lib/dom.ts'
 import { formatTime } from '../lib/format.ts'
+import { t } from '../lib/i18n.ts'
 import { createStore, type Store } from '../lib/store.ts'
 
 export interface FocusTimerSnapshot {
@@ -98,16 +99,16 @@ export const createFocusTimerView = (timer: FocusTimerController) => {
   }))
 
   const toggleButton = el('button', { type: 'button', className: 'solid-btn', onClick: timer.toggle })
-  const resetButton = el('button', { type: 'button', className: 'text-btn', onClick: timer.reset }, 'Reiniciar')
+  const resetButton = el('button', { type: 'button', className: 'text-btn', onClick: timer.reset }, t.restart)
   const actions = el('div', { className: 'focus-actions' }, toggleButton)
 
   const root = el(
     'div',
     { className: 'focus' },
     timeEl,
-    el('div', { className: 'choices', role: 'group', 'aria-label': 'Duración' }, ...presetButtons.map((p) => p.button)),
+    el('div', { className: 'choices', role: 'group', 'aria-label': t.duration }, ...presetButtons.map((p) => p.button)),
     actions,
-    el('p', { className: 'panel-note' }, 'Una campana te avisa al terminar. La música sigue sonando.'),
+    el('p', { className: 'panel-note' }, t.timerNote),
   )
 
   scope.watch(
@@ -119,7 +120,7 @@ export const createFocusTimerView = (timer: FocusTimerController) => {
       for (const preset of presetButtons) {
         preset.button.setAttribute('aria-pressed', String(minutes === preset.minutes))
       }
-      toggleButton.textContent = running ? 'Pausar' : untouched ? 'Empezar' : 'Seguir'
+      toggleButton.textContent = running ? t.pause : untouched ? t.start : t.resume
       if (untouched) {
         resetButton.remove()
       } else if (!resetButton.isConnected) {

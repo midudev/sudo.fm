@@ -34,10 +34,13 @@ describe('presence codec', () => {
   })
 
   it('formats visible and spoken online counts', () => {
-    expect(formatOnlineCount(1)).toBe('1 online')
-    expect(formatOnlineCount(42)).toBe('42 online')
-    expect(spokenOnlineCount(1)).toBe('1 visitante online')
-    expect(spokenOnlineCount(42)).toBe('42 visitantes online')
+    expect(formatOnlineCount(1, 'es')).toBe('1 online')
+    expect(formatOnlineCount(12_345, 'es')).toBe('12.345 online')
+    expect(formatOnlineCount(12_345, 'en')).toBe('12,345 online')
+    expect(spokenOnlineCount(1, 'es')).toBe('1 visitante online')
+    expect(spokenOnlineCount(42, 'es')).toBe('42 visitantes online')
+    expect(spokenOnlineCount(1, 'en')).toBe('1 visitor online')
+    expect(spokenOnlineCount(42, 'en')).toBe('42 visitors online')
   })
 })
 

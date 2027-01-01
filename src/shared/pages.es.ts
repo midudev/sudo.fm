@@ -1,0 +1,121 @@
+/** Text of the pages in Spanish. Only the build reads it, through `pages.ts`. */
+import type { PageTexts } from './pages.ts'
+
+export const PAGES_ES: PageTexts = {
+  home: {
+    title: 'Radio lo-fi para estudiar y trabajar, sin anuncios | sudo.fm',
+    description:
+      'Radio lo-fi gratis para estudiar, programar y concentrarte. Música instrumental sin voces ni anuncios, escenas pixel art y sonidos de lluvia, café u hoguera.',
+    imageAlt: 'Escena pixel art de sudo.fm, radio lo-fi para estudiar y trabajar',
+  },
+  channels: {
+    study: {
+      title: 'Música lo-fi para estudiar y concentrarse | sudo.fm',
+      description:
+        'Lo-fi para estudiar: chillhop tranquilo e instrumental, sin letras ni anuncios que te corten. Gratis, sin registro y con temporizador de 25 y 50 minutos.',
+      imageAlt: 'Alguien lee de madrugada en una biblioteca enorme, en pixel art',
+      heading: 'Lo-fi para estudiar',
+      lead: 'Música tranquila y sin letra para leer, hacer trabajos o preparar un examen. Le das a escuchar y suena sola las horas que necesites.',
+      sections: [
+        {
+          title: 'Cómo suena',
+          text: 'Chillhop cálido, pianos suaves y baterías que no piden atención. Todo es instrumental, porque una letra compite con lo que estás leyendo. Las canciones se funden unas con otras y ninguna vuelve hasta que ha sonado la mayor parte del canal.',
+        },
+        {
+          title: 'Un temporizador para la sesión',
+          text: 'En la radio tienes bloques de 25 y 50 minutos y descansos de 5. Una campana suave te avisa al terminar y la música sigue, así que no pierdes el hilo.',
+        },
+        {
+          title: 'Si hay ruido alrededor',
+          text: 'Abre los efectos de sonido y mezcla lluvia, una cafetería o una hoguera con la música. Cada sonido tiene su propio volumen.',
+        },
+      ],
+    },
+    beats: {
+      title: 'Música para programar: beats lo-fi sin voces | sudo.fm',
+      description:
+        'Música para programar y trabajar con ritmo: boom bap ligero, hip hop instrumental y groove lo-fi. Sin voces, sin anuncios y sin crear una cuenta.',
+      imageAlt: 'Turno de noche en un pasillo de servidores, en pixel art',
+      heading: 'Lo-fi para programar',
+      lead: 'Beats con un poco más de ritmo para cerrar tareas, revisar código o pasar la tarde entre tests. Sin voces y sin nada que tengas que tocar.',
+      sections: [
+        {
+          title: 'Cómo suena',
+          text: 'Boom bap ligero, hip hop instrumental y algo de bossa. Tiene más pulso que el canal para estudiar, pero sigue quedándose detrás de lo que haces.',
+        },
+        {
+          title: 'Sin soltar el teclado',
+          text: 'Espacio pausa, las flechas a los lados cambian de canción y arriba y abajo mueven el volumen. Con la S cambias de escena y con la M silencias todo.',
+        },
+        {
+          title: 'Una pestaña que no estorba',
+          text: 'La radio vive en una pestaña del navegador. No hay que instalar nada, ni iniciar sesión, ni saltar anuncios, y también responde a las teclas multimedia de tu teclado.',
+        },
+      ],
+    },
+    rain: {
+      title: 'Lo-fi con lluvia para relajarse y concentrarse | sudo.fm',
+      description:
+        'Lo-fi con sonido de lluvia: piano suave y ritmos lentos para una tarde gris. Elige cuánto llueve, añade tormenta u hoguera y escucha gratis y sin anuncios.',
+      imageAlt: 'Cafetería reflejada en la calle mojada, en pixel art',
+      heading: 'Lo-fi con lluvia',
+      lead: 'Piano suave y ritmos lentos para una tarde gris. La lluvia la pones tú: desde cuatro gotas hasta una tormenta con truenos.',
+      sections: [
+        {
+          title: 'Cómo suena',
+          text: 'Piano, acordes nostálgicos y texturas acogedoras. Es música con huecos, que deja sitio al sonido de la lluvia.',
+        },
+        {
+          title: 'Tú decides cuánto llueve',
+          text: 'En los efectos de sonido, la lluvia y la tormenta tienen su propio volumen y se pueden sumar al café, a la hoguera, al tren o al vinilo. Cuanto más subes la lluvia, más llueve también en la escena.',
+        },
+        {
+          title: 'Sonido grabado, no generado',
+          text: 'La lluvia y la tormenta son grabaciones reales con licencia libre, preparadas para que se repitan sin que se note el corte.',
+        },
+      ],
+    },
+    night: {
+      title: 'Lo-fi de noche: jazz hop y Rhodes para trasnochar | sudo.fm',
+      description:
+        'Lo-fi nocturno para trabajar tarde o bajar el ritmo: jazz hop, pianos Rhodes y baterías suaves. Radio instrumental gratis, sin voces y sin anuncios.',
+      imageAlt: 'Una azotea sobre una ciudad de neón donde el tráfico vuela, en pixel art',
+      heading: 'Lo-fi de noche',
+      lead: 'Jazz hop y pianos Rhodes para cuando la casa ya está en silencio, tanto si te queda trabajo como si solo quieres bajar el ritmo.',
+      sections: [
+        {
+          title: 'Cómo suena',
+          text: 'Acordes de jazz, Rhodes cálidos y baterías suaves. Suena a última hora del día, cuando ya no hace falta que nada empuje.',
+        },
+        {
+          title: 'Con poca luz',
+          text: 'La pantalla es casi toda oscura y los controles se esconden solos mientras suena la música. Queda la escena: una ciudad, un metro medio vacío o una biblioteca de madrugada.',
+        },
+        {
+          title: 'Con ruido de vinilo',
+          text: 'El efecto de vinilo añade un crepitar suave a la música. Junto a la hoguera o al tren funciona muy bien para leer antes de dormir.',
+        },
+      ],
+    },
+  },
+  songs: {
+    title: 'Canciones y artistas que suenan en la radio | sudo.fm',
+    description:
+      'Todas las canciones lo-fi de sudo.fm con su artista, su duración y su licencia. Elige una y empieza a escuchar la radio desde ahí, gratis y sin anuncios.',
+    imageAlt: 'Tienda de discos en pixel art',
+    heading: 'Todas las canciones',
+  },
+  labels: {
+    wholeRadio: 'Toda la radio',
+    listenToRadio: 'Escuchar la radio',
+    listenToChannel: 'Escuchar este canal',
+    songsLead: (count) => `Las ${count} canciones que suenan en la radio, con quién las hizo y su licencia. Toca una para empezar por ella.`,
+    songsLicensed: (count) => `${count} ${count === 1 ? 'canción' : 'canciones'} con licencia `,
+    moreMusicAt: '. Más música en ',
+    ownSongs: 'De la casa',
+    editsNote: 'En algunas canciones se ha igualado el volumen o recortado el silencio final.',
+    someSongs: 'Algunas canciones del canal',
+    channelSongs: (count) => `Hay ${count} en este canal. Toca una para empezar por ella, o mira `,
+    fullList: 'la lista completa',
+  },
+}

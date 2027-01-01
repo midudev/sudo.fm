@@ -1,24 +1,28 @@
 /**
  * Everything that reaches a visitor or a search engine before JavaScript:
  *
- * - `index.html` gets its metadata and the start screen already rendered, with
- *   the styles inside: the first paint needs a single request.
- * - Channel pages, `/canciones` and `404.html` are plain HTML, without scripts.
+ * - The radio is written once per language (`en.html`, `es.html`), with its
+ *   metadata and the start screen already rendered and the styles inside: the
+ *   first paint needs a single request. The Worker picks one for `/`.
+ * - Channel pages, the songs and `404.html` are plain HTML, without scripts.
  * - `sitemap.xml` and `llms.txt` come from the same list of pages.
- * - A small script in `index.html` chooses the scene and asks for its files.
+ * - A small script in the radio chooses the scene and asks for its files.
  * - `_headers` allows exactly those inline styles and that script in the CSP, by hash.
  *
  * In dev the pages are rendered on every request.
  */
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
+import type { IncomingHttpHeaders } from 'node:http'
 import path from 'node:path'
 import { build, runnerImport, type Plugin, type ResolvedConfig, type Rolldown } from 'vite'
 import { isPlayable, parseCatalog, toPublicTrack } from '../src/shared/catalog.ts'
-import { HOME, type PageRenderer, type StaticPage } from '../src/shared/pages.ts'
+import { DEFAULT_LANG, LANGS, pickLang, type Lang } from '../src/shared/i18n.ts'
+import { MESSAGES } from '../src/shared/messages.ts'
+import { HOMES, type PageRenderer, type StaticPage } from '../src/shared/pages.ts'
 import { homeJsonLd, renderHead, renderLlmsTxt, renderSitemap } from '../src/shared/seo.ts'
 import type { BootScene, GlowModule } from '../src/shared/sceneBag.ts'
-import { PAGE_LINKS } from '../src/shared/site.ts'
+import { HOME_PATHS, PAGE_LINKS } from '../src/shared/site.ts'
 
 const PAGES_CSS = '/src/client/styles/pages.css'
 /** The rest of the app, loaded by the entry point. */
@@ -27,16 +31,27 @@ const APP_MODULE = '/src/client/app.ts'
 const BOOT_SCRIPT = '/src/client/boot.ts'
 const SEO_COMMENT = /<!-- seo:.*?-->/
 const ROOT = '<div id="root"></div>'
+const MANIFESTS: Record<Lang, string> = { en: '/manifest.webmanifest', es: '/manifest.es.webmanifest' }
 
 /** Fails the build instead of shipping a page with a piece missing. */
 const replaceOnce = (html: string, target: string | RegExp, replacement: string): string => {
-  const next = html.replace(target, () => replacement)
-  if (next === html) throw new Error(`index.html: could not find ${target}`)
-  return next
+  if (typeof target === 'string' ? !html.includes(target) : !target.test(html)) throw new Error(`index.html: could not find ${target}`)
+  return html.replace(target, () => replacement)
 }
 
-const pageHtml = ({ head, body }: StaticPage, styles: string) => `<!doctype html>
-<html lang="es">
+/** `index.html` is written in the default language. */
+const localizeHome = (html: string, lang: Lang): string => {
+  const swaps: [string | RegExp, string][] = [
+    ['<html lang="en">', `<html lang="${lang}">`],
+    [SEO_COMMENT, renderHead(HOMES[lang], homeJsonLd(HOMES[lang]))],
+    [MANIFESTS.en, MANIFESTS[lang]],
+    [/<noscript>.*?<\/noscript>/, `<noscript>${MESSAGES[lang].noScript}</noscript>`],
+  ]
+  return swaps.reduce((page, [target, replacement]) => replaceOnce(page, target, replacement), html)
+}
+
+const pageHtml = ({ lang, head, body }: StaticPage, styles: string) => `<!doctype html>
+<html lang="${lang}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -45,7 +60,7 @@ const pageHtml = ({ head, body }: StaticPage, styles: string) => `<!doctype html
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/artwork-192.png" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="${MANIFESTS[lang]}" />
     <link rel="preload" href="/fonts/geist-pixel-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/geist-mono-400-latin.woff2" as="font" type="font/woff2" crossorigin />
     ${styles}
@@ -126,17 +141,21 @@ export const sitePlugin = (): Plugin => {
       config = resolved
     },
 
-    transformIndexHtml: {
-      order: 'pre',
-      handler: (html) => replaceOnce(html, SEO_COMMENT, renderHead(HOME, homeJsonLd())),
-    },
-
     configureServer(server) {
-      const paths = new Set(PAGE_LINKS.map((page) => page.path))
+      const paths = new Set(LANGS.flatMap((lang) => PAGE_LINKS[lang]).map((page) => page.path))
+      const homeLang = (pathname: string, headers: IncomingHttpHeaders): Lang | undefined =>
+        pathname === '/' ? pickLang({ cookie: headers.cookie, acceptLanguage: headers['accept-language'] }) : LANGS.find((lang) => HOME_PATHS[lang] === pathname)
       server.middlewares.use(async (req, res, next) => {
         const pathname = (req.url ?? '').split('?')[0]!
-        if (!paths.has(pathname)) return next()
+        const lang = homeLang(pathname, req.headers)
+        if (!lang && !paths.has(pathname)) return next()
         try {
+          if (lang) {
+            const html = localizeHome(await readFile(path.join(config.root, 'index.html'), 'utf8'), lang)
+            res.setHeader('Content-Type', 'text/html; charset=utf-8')
+            res.end(await server.transformIndexHtml(req.url!, html))
+            return
+          }
           const { renderPages } = await loadRenderer()
           const page = renderPages((await readTracks()).map((track) => toPublicTrack(track))).find((p) => p.path === pathname)!
           res.setHeader('Content-Type', 'text/html; charset=utf-8')
@@ -186,7 +205,12 @@ export const sitePlugin = (): Plugin => {
         const tracks = catalog.map((track) => toPublicTrack(track))
         const { renderHomeShell, renderPages } = await loadRenderer()
         // Without tracks the radio is off air, and there is nothing to start.
-        index.source = tracks.length === 0 ? html : replaceOnce(html, ROOT, `<div id="root">${renderHomeShell(tracks.length)}</div>`)
+        const renderHome = (lang: Lang) => {
+          const page = localizeHome(html, lang)
+          return tracks.length === 0 ? page : replaceOnce(page, ROOT, `<div id="root">${renderHomeShell(tracks.length, lang)}</div>`)
+        }
+        index.source = renderHome(DEFAULT_LANG)
+        for (const lang of LANGS) this.emitFile({ type: 'asset', fileName: `${HOME_PATHS[lang].slice(1)}.html`, source: renderHome(lang) })
         for (const page of renderPages(tracks)) {
           this.emitFile({ type: 'asset', fileName: `${page.path.slice(1)}.html`, source: pageHtml(await inlineCover(page), pageStyles) })
         }

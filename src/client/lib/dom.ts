@@ -82,6 +82,8 @@ export interface Attrs {
   tabIndex?: number
   type?: string
   href?: string
+  hreflang?: string
+  lang?: string
   rel?: string
   target?: string
   htmlFor?: string

@@ -1,10 +1,12 @@
 import { AMBIENCE_KEYS } from '../../shared/ambience.ts'
+import { parseLang } from '../../shared/i18n.ts'
 import { formatOnlineCount, spokenOnlineCount } from '../../shared/presence.ts'
 import { sceneForVibe } from '../../shared/sceneBag.ts'
 import { getScene, nextScene, soundsFor, type SceneId } from '../../shared/scenes.ts'
 import type { VibeId } from '../../shared/vibes.ts'
 import { createScope, el, type Child, type Cleanup } from '../lib/dom.ts'
 import { formatTime } from '../lib/format.ts'
+import { lang, rememberLang, t } from '../lib/i18n.ts'
 import { local } from '../lib/storage.ts'
 import type { Likes } from '../likes.ts'
 import type { Ambience } from '../player/ambience.ts'
@@ -42,10 +44,10 @@ const SCENE_SOUNDS_STORAGE = 'sceneSounds'
 const SCENE_SOUNDS_FADE_S = 2
 
 const PANEL_LABELS: Record<PanelId, string> = {
-  music: 'Pistas y canales',
-  scene: 'Escenas',
-  sounds: 'Efectos de sonido',
-  focus: 'Enfoque',
+  music: t.tracksAndChannels,
+  scene: t.scenes,
+  sounds: t.soundEffects,
+  focus: t.focus,
 }
 
 interface ToolOptions {
@@ -110,6 +112,12 @@ export const mountRadioApp = (
   }
   scope.add(start.dispose)
 
+  // The links to the other languages of the start screen.
+  scope.on(root, 'click', ({ target }) => {
+    const chosen = target instanceof Element ? parseLang(target.closest('a')?.hreflang) : null
+    if (chosen) rememberLang(chosen)
+  })
+
   const onlineEl = el('p', { className: 'online', 'aria-hidden': true })
   stageEl.appendChild(onlineEl)
   scope.watch(
@@ -120,8 +128,8 @@ export const mountRadioApp = (
       onlineEl.toggleAttribute('data-visible', visible)
       if (visible) {
         onlineEl.removeAttribute('aria-hidden')
-        onlineEl.setAttribute('aria-label', spokenOnlineCount(count))
-        onlineEl.textContent = formatOnlineCount(count)
+        onlineEl.setAttribute('aria-label', spokenOnlineCount(count, lang))
+        onlineEl.textContent = formatOnlineCount(count, lang)
       } else {
         onlineEl.setAttribute('aria-hidden', 'true')
         onlineEl.removeAttribute('aria-label')
@@ -129,12 +137,12 @@ export const mountRadioApp = (
     },
   )
 
-  const srHeading = el('h1', { className: 'sr-only' }, 'sudo.fm, radio lo-fi para estudiar y trabajar')
-  const offAir = el('p', { className: 'now-title' }, 'Fuera del aire')
+  const srHeading = el('h1', { className: 'sr-only' }, `sudo.fm · ${t.tagline}`)
+  const offAir = el('p', { className: 'now-title' }, t.offAir)
 
   const timer = createFocusTimer(() => {
     ambience.playChime()
-    radio.notify('Sesión terminada. Tómate un respiro.', 6000)
+    radio.notify(t.sessionDone, 6000)
   })
   scope.add(timer.dispose)
 
@@ -161,7 +169,7 @@ export const mountRadioApp = (
     content: soundsIcon(),
   })
   const focusTool = createToolButton({
-    label: 'Enfoque',
+    label: PANEL_LABELS.focus,
     onClick: () => togglePanel('focus'),
     content: timerIcon(),
   })
@@ -170,7 +178,7 @@ export const mountRadioApp = (
     {
       type: 'button',
       className: 'icon-btn crt-btn',
-      'aria-label': 'Modo CRT',
+      'aria-label': t.crtMode,
       'aria-keyshortcuts': 'E',
       onClick: () => toggleCrt(),
     },
@@ -188,7 +196,7 @@ export const mountRadioApp = (
     viewport.toggleAttribute('data-crt', crt)
     stage.setCrt(crt)
     crtTool.setAttribute('aria-pressed', String(crt))
-    crtTool.title = crt ? 'Quitar el modo CRT (E)' : 'Poner el modo CRT (E)'
+    crtTool.title = crt ? t.crtOffHint : t.crtOnHint
   }
 
   const syncWeather = () => {
@@ -393,7 +401,7 @@ export const mountRadioApp = (
     timer.state,
     (s) => s,
     ({ running, remaining }) => {
-      const label = running ? `Enfoque, quedan ${formatTime(remaining)}` : 'Enfoque'
+      const label = running ? t.focusLeft(formatTime(remaining)) : t.focus
       focusTool.setAttribute('aria-label', label)
       focusTool.title = label
       if (running) {
@@ -432,7 +440,7 @@ export const mountRadioApp = (
       cycleScene: () => {
         const next = nextScene(visit.scene)
         selectScene(next)
-        radio.notify(getScene(next).label, 1800)
+        radio.notify(getScene(next).label[lang], 1800)
       },
       toggleTracks: () => togglePanel('music'),
     }),

@@ -13,6 +13,7 @@
  * A new scene is laid over the old one and both stay alive while they blend.
  */
 import { getScene, type SceneId } from '../../shared/scenes.ts'
+import { lang } from '../lib/lang.ts'
 import { createCrtRenderer, type CrtRenderer } from './crtRenderer.ts'
 import { getSceneFactory, loadScene } from './scenes/index.ts'
 import { clamp, createPixels, crossfade, type Pixels, type Scene, type SceneFactory, type Weather } from './scenes/pixels.ts'
@@ -69,7 +70,7 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
   let bytes = new Uint8Array()
   let paintedAt = 0
 
-  const describe = () => canvas.setAttribute('aria-label', getScene(wanted).subtitle)
+  const describe = () => canvas.setAttribute('aria-label', getScene(wanted).subtitle[lang])
 
   /** A canvas keeps its first context type forever, hence one element per mode. */
   const openCanvas = () => {

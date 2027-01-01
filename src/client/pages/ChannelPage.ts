@@ -1,8 +1,8 @@
-import type { ChannelPage as Channel } from '../../shared/pages.ts'
-import { CATALOG_PATH, channelUrl } from '../../shared/site.ts'
+import { PAGE_LABELS, type ChannelPage as Channel } from '../../shared/pages.ts'
+import { channelUrl, pagePath } from '../../shared/site.ts'
 import type { PublicTrack } from '../../shared/types.ts'
 import { html, type Html } from './html.ts'
-import { coverUrl, renderLayout } from './Layout.ts'
+import { renderLayout } from './Layout.ts'
 import { renderTracks } from './Tracks.ts'
 
 interface Props {
@@ -11,14 +11,16 @@ interface Props {
   highlights: readonly PublicTrack[]
 }
 
-export const renderChannelPage = ({ page, total, highlights }: Props): Html =>
-  renderLayout({
-    path: page.path,
-    cover: coverUrl(page.path),
+export const renderChannelPage = ({ page, total, highlights }: Props): Html => {
+  const { id, lang } = page
+  const labels = PAGE_LABELS[lang]
+  return renderLayout({
+    id,
+    lang,
     coverAlt: page.imageAlt,
     heading: page.heading,
     lead: page.lead,
-    action: { href: channelUrl(page.vibe), label: 'Escuchar este canal' },
+    action: { href: channelUrl(id, lang), label: labels.listenToChannel },
     children: html`
       ${page.sections.map(
         ({ title, text }) => html`
@@ -29,11 +31,12 @@ export const renderChannelPage = ({ page, total, highlights }: Props): Html =>
         `,
       )}
       <section>
-        <h2>Algunas canciones del canal</h2>
+        <h2>${labels.someSongs}</h2>
         <p>
-          Hay ${total} en este canal. Toca una para empezar por ella, o mira <a href="${CATALOG_PATH}">la lista completa</a>.
+          ${labels.channelSongs(total)}<a href="${pagePath('songs', lang)}">${labels.fullList}</a>.
         </p>
-        ${renderTracks({ tracks: highlights, showArtist: true })}
+        ${renderTracks({ tracks: highlights, lang, showArtist: true })}
       </section>
     `,
   })
+}

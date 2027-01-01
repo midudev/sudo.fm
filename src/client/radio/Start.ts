@@ -1,10 +1,11 @@
 import { createScope, el } from '../lib/dom.ts'
+import { t } from '../lib/i18n.ts'
 import type { Radio } from '../player/radio.ts'
 import { playIcon } from './icons.ts'
 
 const createDefaultHint = () => [
-  el('span', { className: 'start-keys' }, 'Haz clic o pulsa ', el('kbd', { className: 'key' }, 'espacio')),
-  el('span', { className: 'start-touch' }, 'Toca la pantalla'),
+  el('span', { className: 'start-keys' }, t.clickOrPress, el('kbd', { className: 'key' }, t.spaceKey)),
+  el('span', { className: 'start-touch' }, t.tapScreen),
 ]
 
 /** Browsers stay silent until somebody asks for sound, so the first screen asks for that one gesture. */
@@ -25,7 +26,7 @@ export const mountStart = (radio: Radio, existing?: HTMLButtonElement | null) =>
       el(
         'span',
         { className: 'start-call' },
-        el('span', { className: 'start-title' }, playIcon(), 'Escuchar'),
+        el('span', { className: 'start-title' }, playIcon(), t.listen),
         hint,
       ),
     )

@@ -1,43 +1,59 @@
+import type { Localized } from './i18n.ts'
 import type { PublicTrack, Track } from './types.ts'
 
 export type VibeId = 'all' | 'study' | 'rain' | 'night' | 'beats'
 
 export interface VibeDefinition {
   id: VibeId
-  label: string
-  description: string
+  label: Localized
+  description: Localized
   tags: readonly string[]
 }
 
 export const VIBES: readonly VibeDefinition[] = [
   {
     id: 'all',
-    label: 'Todo',
-    description: 'Radio inteligente con toda la selección lo-fi',
+    label: { en: 'All', es: 'Todo' },
+    description: {
+      en: 'Smart radio with the whole lofi selection',
+      es: 'Radio inteligente con toda la selección lo-fi',
+    },
     tags: [],
   },
   {
     id: 'study',
-    label: 'Estudio',
-    description: 'Calma y enfoque sostenido para leer o programar',
+    label: { en: 'Study', es: 'Estudio' },
+    description: {
+      en: 'Calm, steady focus for reading or coding',
+      es: 'Calma y enfoque sostenido para leer o programar',
+    },
     tags: ['focus', 'calm', 'study', 'warm', 'chillhop', 'mellow'],
   },
   {
     id: 'rain',
-    label: 'Lluvia',
-    description: 'Piano suave y atmósferas acogedoras de tarde gris',
+    label: { en: 'Rain', es: 'Lluvia' },
+    description: {
+      en: 'Soft piano and cozy moods for a gray afternoon',
+      es: 'Piano suave y atmósferas acogedoras de tarde gris',
+    },
     tags: ['rainy', 'piano', 'nostalgic', 'cozy', 'dreamy'],
   },
   {
     id: 'night',
-    label: 'Noche',
-    description: 'Jazz-hop y Rhodes cálidos para trasnochar',
+    label: { en: 'Night', es: 'Noche' },
+    description: {
+      en: 'Warm jazz hop and Rhodes for staying up late',
+      es: 'Jazz-hop y Rhodes cálidos para trasnochar',
+    },
     tags: ['late-night', 'jazz-hop', 'rhodes', 'jazz', 'nocturnal'],
   },
   {
     id: 'beats',
-    label: 'Beats',
-    description: 'Groove lo-fi y boom-bap ligero para avanzar con ritmo',
+    label: { en: 'Beats', es: 'Beats' },
+    description: {
+      en: 'Lofi grooves and light boom bap to keep you moving',
+      es: 'Groove lo-fi y boom-bap ligero para avanzar con ritmo',
+    },
     tags: ['boom-bap', 'hip-hop', 'bossa', 'groove', 'upbeat'],
   },
 ] as const

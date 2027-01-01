@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AMBIENCE_BY_KEY, AMBIENCE_CHANNELS, AMBIENCE_CREDITS, AMBIENCE_KEYS } from './ambience.ts'
+import { LANGS, localize } from './i18n.ts'
 
 describe('ambience catalog', () => {
   test('maps every channel key cleanly with valid gain and default levels', () => {
@@ -26,7 +27,7 @@ describe('ambience catalog', () => {
     for (const ch of sampleChannels) {
       expect(ch.credit).not.toBeNull()
       expect(ch.credit!.author.length).toBeGreaterThan(0)
-      expect(ch.credit!.license.length).toBeGreaterThan(0)
+      for (const lang of LANGS) expect(localize(ch.credit!.license, lang).length).toBeGreaterThan(0)
       expect(ch.credit!.licenseUrl).toMatch(/^https:\/\//)
       expect(ch.credit!.sourceUrl).toMatch(/^https:\/\//)
 

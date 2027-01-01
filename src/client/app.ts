@@ -1,6 +1,6 @@
 import { tracks } from 'virtual:catalog'
 import type { SceneId } from '../shared/scenes.ts'
-import { CHANNEL_PARAM, TRACK_PARAM } from '../shared/site.ts'
+import { readChannel, TRACK_PARAM } from '../shared/site.ts'
 import { volumeToGain } from '../shared/volume.ts'
 import { createLikes } from './likes.ts'
 import { createAmbience } from './player/ambience.ts'
@@ -18,7 +18,7 @@ const isMusicRequested = (): boolean => {
   if (document.referrer.startsWith(`${window.location.origin}/`)) {
     // Browsers may count the click on the link as activity here, so only the links that ask for music do.
     const params = new URLSearchParams(window.location.search)
-    return params.has(CHANNEL_PARAM) || params.has(TRACK_PARAM)
+    return readChannel(params) !== null || params.has(TRACK_PARAM)
   }
   return navigator.userActivation?.hasBeenActive === true
 }

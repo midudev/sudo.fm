@@ -1,8 +1,8 @@
 {
-  "name": "sudo.fm, radio lo-fi",
+  "name": "sudo.fm, lofi radio",
   "short_name": "sudo.fm",
-  "description": "Radio lo-fi para estudiar y trabajar, sin voces ni anuncios.",
-  "lang": "es",
+  "description": "Lofi radio for studying and working, with no vocals and no ads.",
+  "lang": "en",
   "id": "/",
   "start_url": "/",
   "scope": "/",

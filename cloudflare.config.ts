@@ -12,6 +12,8 @@ export default defineConfig({
     },
     assets: {
       notFoundHandling: '404-page',
+      // The home is the only page that depends on the visitor: everything else is served without running the Worker.
+      runWorkerFirst: ['/'],
     },
     exports: {
       PresenceRoom: exports.durableObject({ storage: 'sqlite' }),

@@ -1,7 +1,8 @@
 /** Structured data, sitemap and link previews. Pure: the build writes what these functions return. */
-import type { PublicTrack } from './types.ts'
-import { CATALOG_PAGE, HOME, INDEXED_PAGES, type ChannelPage, type PageMeta } from './pages.ts'
+import { DEFAULT_LANG, LANGS, LANG_NAMES, LOCALES, type Lang } from './i18n.ts'
+import { HOMES, INDEXED_PAGES, canonicalPath, type ChannelPage, type PageMeta, type SongsPage } from './pages.ts'
 import { SITE_NAME, SITE_URL, channelUrl } from './site.ts'
+import type { PublicTrack } from './types.ts'
 import { VIBES, trackMatchesVibe, type VibeId } from './vibes.ts'
 
 const absolute = (path: string) => `${SITE_URL}${path}`
@@ -46,7 +47,7 @@ const website = {
   name: SITE_NAME,
   alternateName: ['sudo fm', 'pixeltune'],
   url: absolute('/'),
-  inLanguage: 'es',
+  inLanguage: LANGS,
 }
 
 const graph = (...nodes: object[]) => ({ '@context': 'https://schema.org', '@graph': nodes })
@@ -54,23 +55,23 @@ const graph = (...nodes: object[]) => ({ '@context': 'https://schema.org', '@gra
 const breadcrumbs = (page: PageMeta, name: string) => ({
   '@type': 'BreadcrumbList',
   itemListElement: [
-    { '@type': 'ListItem', position: 1, name: SITE_NAME, item: absolute('/') },
+    { '@type': 'ListItem', position: 1, name: SITE_NAME, item: absolute(HOMES[page.lang].path) },
     { '@type': 'ListItem', position: 2, name, item: absolute(page.path) },
   ],
 })
 
-export const homeJsonLd = () =>
+export const homeJsonLd = (home: PageMeta) =>
   graph(website, {
     '@type': 'WebApplication',
     '@id': `${SITE_URL}/#app`,
     name: SITE_NAME,
-    url: absolute('/'),
-    description: HOME.description,
-    image: absolute(HOME.image),
+    url: absolute(home.path),
+    description: home.description,
+    image: absolute(home.image),
     applicationCategory: 'MultimediaApplication',
     operatingSystem: 'Any',
     browserRequirements: 'Requires JavaScript',
-    inLanguage: 'es',
+    inLanguage: home.lang,
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' },
     isPartOf: { '@id': website['@id'] },
@@ -91,25 +92,33 @@ export const channelJsonLd = (page: ChannelPage, total: number, highlights: read
     description: page.description,
     url: absolute(page.path),
     image: absolute(page.image),
-    inLanguage: 'es',
+    inLanguage: page.lang,
     numTracks: total,
     track: highlights.map(recording),
-    potentialAction: { '@type': 'ListenAction', target: absolute(channelUrl(page.vibe)) },
+    potentialAction: { '@type': 'ListenAction', target: absolute(channelUrl(page.id, page.lang)) },
   })
 
-export const catalogJsonLd = (total: number) =>
-  graph(website, breadcrumbs(CATALOG_PAGE, CATALOG_PAGE.heading), {
+export const songsJsonLd = (page: SongsPage, total: number) =>
+  graph(website, breadcrumbs(page, page.heading), {
     '@type': 'CollectionPage',
-    name: CATALOG_PAGE.heading,
-    description: CATALOG_PAGE.description,
-    url: absolute(CATALOG_PAGE.path),
-    inLanguage: 'es',
+    name: page.heading,
+    description: page.description,
+    url: absolute(page.path),
+    inLanguage: page.lang,
     isPartOf: { '@id': website['@id'] },
-    mainEntity: { '@type': 'MusicPlaylist', name: CATALOG_PAGE.heading, numTracks: total },
+    mainEntity: { '@type': 'MusicPlaylist', name: page.heading, numTracks: total },
   })
 
 /** `</script>` inside a string would close the block. */
 const serializeJsonLd = (data: object) => JSON.stringify(data).replaceAll('<', '\\u003c')
+
+/** The same page in every language, itself included, and the one for everybody else. */
+const alternates = ({ id }: PageMeta): { lang: Lang | 'x-default'; url: string }[] => [
+  ...LANGS.map((lang) => ({ lang, url: absolute(canonicalPath(id, lang)) })),
+  { lang: 'x-default', url: absolute(canonicalPath(id, DEFAULT_LANG)) },
+]
+
+const ogLocale = (lang: Lang) => LOCALES[lang].replace('-', '_')
 
 /** The part of `<head>` that describes the page. */
 export const renderHead = (page: PageMeta, jsonLd: object): string => {
@@ -118,10 +127,12 @@ export const renderHead = (page: PageMeta, jsonLd: object): string => {
     `<title>${escapeHtml(page.title)}</title>`,
     meta('name', 'description', page.description),
     `<link rel="canonical" href="${absolute(page.path)}" />`,
+    ...alternates(page).map(({ lang, url }) => `<link rel="alternate" hreflang="${lang}" href="${url}" />`),
     meta('name', 'robots', 'max-image-preview:large'),
     meta('property', 'og:site_name', SITE_NAME),
     meta('property', 'og:type', 'website'),
-    meta('property', 'og:locale', 'es_ES'),
+    meta('property', 'og:locale', ogLocale(page.lang)),
+    ...LANGS.filter((lang) => lang !== page.lang).map((lang) => meta('property', 'og:locale:alternate', ogLocale(lang))),
     meta('property', 'og:url', absolute(page.path)),
     meta('property', 'og:title', page.title),
     meta('property', 'og:description', page.description),
@@ -139,8 +150,11 @@ export const renderHead = (page: PageMeta, jsonLd: object): string => {
 export const renderSitemap = (lastModified: string): string =>
   [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...INDEXED_PAGES.map(({ path }) => `  <url><loc>${absolute(path)}</loc><lastmod>${lastModified}</lastmod></url>`),
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    ...LANGS.flatMap((lang) => INDEXED_PAGES[lang]).map((page) => {
+      const links = alternates(page).map(({ lang, url }) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${url}" />`)
+      return `  <url><loc>${absolute(page.path)}</loc><lastmod>${lastModified}</lastmod>${links.join('')}</url>`
+    }),
     '</urlset>',
     '',
   ].join('\n')
@@ -150,12 +164,14 @@ export const renderLlmsTxt = (): string =>
   [
     `# ${SITE_NAME}`,
     '',
-    `> ${HOME.description}`,
+    `> ${HOMES[DEFAULT_LANG].description}`,
     '',
-    'La música se escucha en la portada. Cada canal tiene una página que explica cómo suena.',
+    'The music plays on the home page, in the language of each visitor. Every channel has a page that explains how it sounds.',
     '',
-    '## Páginas',
-    '',
-    ...INDEXED_PAGES.map((page) => `- [${page.title.replace(` | ${SITE_NAME}`, '')}](${absolute(page.path)}): ${page.description}`),
-    '',
+    ...LANGS.flatMap((lang) => [
+      `## ${LANG_NAMES[lang]}`,
+      '',
+      ...INDEXED_PAGES[lang].map((page) => `- [${page.title.replace(` | ${SITE_NAME}`, '')}](${absolute(page.path)}): ${page.description}`),
+      '',
+    ]),
   ].join('\n')

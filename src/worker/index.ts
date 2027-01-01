@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { PRESENCE_PING, PRESENCE_PONG } from '../shared/presence.ts'
+import { serveHome } from './home.ts'
 import { PresenceController, handlePresenceFetch, type PresenceEnv } from './presence.ts'
 
 /**
@@ -51,6 +52,7 @@ export default {
   fetch: (request: Request, env: PresenceEnv): Promise<Response> | Response => {
     const presence = handlePresenceFetch(request, env)
     if (presence) return presence
-    return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 })
+    if (!env.ASSETS) return new Response('Not found', { status: 404 })
+    return new URL(request.url).pathname === '/' ? serveHome(request, env.ASSETS) : env.ASSETS.fetch(request)
   },
 }

@@ -1,23 +1,27 @@
 import { AMBIENCE_CREDITS } from '../../shared/ambience.ts'
 import { artistCredits } from '../../shared/credits.ts'
-import { CATALOG_PAGE } from '../../shared/pages.ts'
+import { localize } from '../../shared/i18n.ts'
+import { MESSAGES } from '../../shared/messages.ts'
+import { PAGE_LABELS, type SongsPage as Page } from '../../shared/pages.ts'
 import { channelUrl } from '../../shared/site.ts'
 import type { PublicTrack } from '../../shared/types.ts'
 import { html, type Html } from './html.ts'
-import { coverUrl, renderLayout } from './Layout.ts'
+import { renderLayout } from './Layout.ts'
 import { renderTracks } from './Tracks.ts'
 
-export const renderCatalogPage = (tracks: readonly PublicTrack[]): Html => {
+export const renderSongsPage = (page: Page, tracks: readonly PublicTrack[]): Html => {
+  const { id, lang } = page
+  const labels = PAGE_LABELS[lang]
   const artists = artistCredits(tracks)
   const own = tracks.filter((track) => !artists.some(({ name }) => name === track.artist))
 
   return renderLayout({
-    path: CATALOG_PAGE.path,
-    cover: coverUrl(CATALOG_PAGE.path),
-    coverAlt: CATALOG_PAGE.imageAlt,
-    heading: CATALOG_PAGE.heading,
-    lead: `Las ${tracks.length} canciones que suenan en la radio, con quién las hizo y su licencia. Toca una para empezar por ella.`,
-    action: { href: channelUrl('all'), label: 'Escuchar la radio' },
+    id,
+    lang,
+    coverAlt: page.imageAlt,
+    heading: page.heading,
+    lead: labels.songsLead(tracks.length),
+    action: { href: channelUrl('all', lang), label: labels.listenToRadio },
     children: html`
       ${artists.map(({ name, url }) => {
         const songs = tracks.filter((track) => track.artist === name)
@@ -26,32 +30,32 @@ export const renderCatalogPage = (tracks: readonly PublicTrack[]): Html => {
           <section>
             <h2>${name}</h2>
             <p>
-              ${songs.length} canciones con licencia ${licenses.map(
+              ${labels.songsLicensed(songs.length)}${licenses.map(
                 ([license, licenseUrl], index) =>
                   html`<span>${index > 0 ? ', ' : ''}<a href="${licenseUrl}">${license}</a></span>`,
-              )}${url ? html`. Más música en <a href="${url}">${new URL(url).hostname}</a>` : null}.
+              )}${url ? html`${labels.moreMusicAt}<a href="${url}">${new URL(url).hostname}</a>` : null}.
             </p>
-            ${renderTracks({ tracks: songs })}
+            ${renderTracks({ tracks: songs, lang })}
           </section>
         `
       })}
       ${own.length > 0
         ? html`
             <section>
-              <h2>De la casa</h2>
-              ${renderTracks({ tracks: own })}
+              <h2>${labels.ownSongs}</h2>
+              ${renderTracks({ tracks: own, lang })}
             </section>
           `
         : null}
       <section>
-        <h2>Efectos de sonido</h2>
+        <h2>${MESSAGES[lang].soundEffects}</h2>
         <p>
           ${AMBIENCE_CREDITS.map(
             (credit, index) =>
-              html`<span>${index > 0 ? ', ' : ''}<a href="${credit.sourceUrl}">${credit.label} (${credit.author})</a> <a href="${credit.licenseUrl}">${credit.license}</a></span>`,
+              html`<span>${index > 0 ? ', ' : ''}<a href="${credit.sourceUrl}">${credit.label[lang]} (${credit.author})</a> <a href="${credit.licenseUrl}">${localize(credit.license, lang)}</a></span>`,
           )}.
         </p>
-        <p>En algunas canciones se ha igualado el volumen o recortado el silencio final.</p>
+        <p>${labels.editsNote}</p>
       </section>
     `,
   })

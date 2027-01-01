@@ -1,5 +1,6 @@
 import { createScope, el, setPresenceAttr } from '../lib/dom.ts'
 import { formatTime, spokenTime } from '../lib/format.ts'
+import { t } from '../lib/i18n.ts'
 import type { Likes } from '../likes.ts'
 import { supportsVolumeControl, type Radio } from '../player/radio.ts'
 import {
@@ -31,9 +32,9 @@ const createTransport = (radio: Radio) => {
       type: 'button',
       className: 'icon-btn',
       onClick: radio.previous,
-      'aria-label': 'Pista anterior',
+      'aria-label': t.previousTrack,
       'aria-keyshortcuts': 'ArrowLeft',
-      title: 'Anterior (←)',
+      title: t.previousHint,
     },
     prevIcon(),
   )
@@ -51,9 +52,9 @@ const createTransport = (radio: Radio) => {
       type: 'button',
       className: 'icon-btn',
       onClick: radio.next,
-      'aria-label': 'Pista siguiente',
+      'aria-label': t.nextTrack,
       'aria-keyshortcuts': 'ArrowRight',
-      title: 'Siguiente (→)',
+      title: t.nextHint,
     },
     nextIcon(),
   )
@@ -80,8 +81,8 @@ const createTransport = (radio: Radio) => {
         showingPause = showPause
         playBtn.replaceChildren(showPause ? pauseIcon() : playIcon())
       }
-      playBtn.setAttribute('aria-label', showPause ? 'Pausar' : 'Reproducir')
-      playBtn.title = showPause ? 'Pausar (espacio)' : 'Reproducir (espacio)'
+      playBtn.setAttribute('aria-label', showPause ? t.pause : t.play)
+      playBtn.title = showPause ? t.pauseHint : t.playHint
       setPresenceAttr(playBtn, 'aria-busy', status === 'loading')
     },
   )
@@ -107,8 +108,8 @@ const createLikeButton = (radio: Radio, likes: Likes) => {
     const liked = track ? likes.store.get().liked[track.id] === true : false
     button.disabled = !track
     button.setAttribute('aria-pressed', String(liked))
-    button.setAttribute('aria-label', track ? `Favorita: ${track.title}` : 'Favorita')
-    button.title = liked ? 'Quitar de favoritas (L)' : 'Guardar en favoritas (L)'
+    button.setAttribute('aria-label', track ? t.favoriteTrack(track.title) : t.favorite)
+    button.title = liked ? t.unsaveHint : t.saveHint
     if (showingLiked !== liked) {
       showingLiked = liked
       button.replaceChildren(liked ? heartIcon() : heartOutlineIcon())
@@ -138,9 +139,9 @@ const createVolume = (radio: Radio) => {
         min: 0,
         max: 100,
         step: 5,
-        'aria-label': 'Volumen',
+        'aria-label': t.volume,
         'aria-keyshortcuts': 'ArrowUp ArrowDown Shift+ArrowUp Shift+ArrowDown',
-        title: 'Volumen (↑ ↓, mayús + ↓ al mínimo, mayús + ↑ lo recupera)',
+        title: t.volumeHint,
         onInput: (event) => radio.setVolume(Number((event.currentTarget as HTMLInputElement).value) / 100),
       })
     : null
@@ -152,15 +153,15 @@ const createVolume = (radio: Radio) => {
     const { volume, muted } = radio.state.get()
     const level = muted ? 0 : Math.round(volume * 100)
     const isMuted = level === 0
-    muteBtn.setAttribute('aria-label', isMuted ? 'Activar sonido' : 'Silenciar')
-    muteBtn.title = isMuted ? 'Activar sonido (M)' : 'Silenciar (M)'
+    muteBtn.setAttribute('aria-label', isMuted ? t.unmute : t.mute)
+    muteBtn.title = isMuted ? t.unmuteHint : t.muteHint
     if (showingMuted !== isMuted) {
       showingMuted = isMuted
       muteBtn.replaceChildren(isMuted ? mutedIcon() : speakerIcon())
     }
     if (range) {
       range.value = String(level)
-      range.setAttribute('aria-valuetext', isMuted ? 'silenciado' : `${level}%`)
+      range.setAttribute('aria-valuetext', isMuted ? t.muted : `${level}%`)
       range.style.setProperty('--fill', `${level}%`)
     }
   }
@@ -191,7 +192,7 @@ const createProgress = (radio: Radio) => {
     max: 1,
     step: 1,
     value: 0,
-    'aria-label': 'Posición de la pista',
+    'aria-label': t.trackPosition,
     onInput: () => {
       scrub = Number(range.value)
       sync()
@@ -211,7 +212,7 @@ const createProgress = (radio: Radio) => {
     element.style.setProperty('--fill', fill)
     range.max = String(max)
     range.value = String(Math.min(value, max))
-    range.setAttribute('aria-valuetext', `${spokenTime(value)} de ${spokenTime(duration)}`)
+    range.setAttribute('aria-valuetext', t.positionOf(spokenTime(value, t), spokenTime(duration, t)))
     timeText.textContent = `${formatTime(value)} / ${formatTime(duration)}`
   }
 
@@ -241,12 +242,12 @@ export const createPlayer = ({ radio, likes, extraTools }: Options) => {
   const tools = el('div', { className: 'tools' }, volume.element, ...extraTools)
   const announcer = el('p', { className: 'sr-only', 'aria-live': 'polite' })
 
-  const section = el('section', { className: 'dock', 'aria-label': 'Reproductor' }, now, tools, announcer)
+  const section = el('section', { className: 'dock', 'aria-label': t.player }, now, tools, announcer)
 
   scope.add(
     radio.on('trackchange', ({ track, reason }) => {
       if (reason !== 'init' && reason !== 'restore' && reason !== 'share') {
-        announcer.textContent = `Sonando ahora: ${track.title}${track.artist ? ` de ${track.artist}` : ''}`
+        announcer.textContent = t.nowPlaying(track.title, track.artist)
       }
     }),
   )
@@ -255,8 +256,8 @@ export const createPlayer = ({ radio, likes, extraTools }: Options) => {
     const { ready, track, notice, buffering, status } = radio.state.get()
     const isBuffering = buffering && status !== 'paused'
     const artist = track?.artist ?? 'sudo.fm'
-    nowTitle.textContent = track?.title ?? (ready ? 'Fuera del aire' : 'Sintonizando…')
-    nowSub.textContent = notice ?? (isBuffering ? 'Cargando…' : artist)
+    nowTitle.textContent = track?.title ?? (ready ? t.offAir : t.tuning)
+    nowSub.textContent = notice ?? (isBuffering ? t.loading : artist)
   }
 
   scope.watch(radio.state, (s) => s.ready, syncNow)

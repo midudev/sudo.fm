@@ -4,6 +4,9 @@
  * and 1-byte "p"/"q" frames for keepalive auto-responses that never wake the DO.
  */
 
+import { LOCALES, type Lang } from './i18n.ts'
+import { MESSAGES } from './messages.ts'
+
 export const PRESENCE_PATH = '/api/online'
 export const PRESENCE_ROOM_NAME = 'global'
 
@@ -21,7 +24,6 @@ export const PRESENCE_RECONNECT_BASE_MS = 2_000
 export const PRESENCE_RECONNECT_MAX_MS = 60_000
 
 const COUNT_PATTERN = /^\d{1,7}$/
-const countFormatter = new Intl.NumberFormat('es-ES')
 
 export const encodePresenceCount = (count: number): string => {
   if (!Number.isFinite(count) || count <= 0) return '0'
@@ -33,11 +35,13 @@ export const parsePresenceMessage = (data: unknown): number | null => {
   return Number(data)
 }
 
-export const formatOnlineCount = (count: number): string => `${countFormatter.format(Math.max(0, Math.floor(count)))} online`
+const wholeCount = (count: number): number => Math.max(0, Math.floor(count))
 
-export const spokenOnlineCount = (count: number): string => {
-  const n = Math.max(0, Math.floor(count))
-  return n === 1 ? '1 visitante online' : `${countFormatter.format(n)} visitantes online`
+export const formatOnlineCount = (count: number, lang: Lang): string => `${wholeCount(count).toLocaleString(LOCALES[lang])} online`
+
+export const spokenOnlineCount = (count: number, lang: Lang): string => {
+  const n = wholeCount(count)
+  return MESSAGES[lang].visitorsOnline(n, n.toLocaleString(LOCALES[lang]))
 }
 
 export const nextReconnectDelay = (attempt: number, random = Math.random()): number => {

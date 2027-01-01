@@ -1,5 +1,6 @@
 import { SCENES, type SceneId } from '../../shared/scenes.ts'
 import { createScope, el } from '../lib/dom.ts'
+import { lang, t } from '../lib/i18n.ts'
 import { createSceneThumb } from './SceneThumb.ts'
 
 interface Options {
@@ -14,7 +15,7 @@ export const createScenePicker = ({ scene, onSelect }: Options) => {
 
   const container = el(
     'div',
-    { className: 'thumbs', role: 'group', 'aria-label': 'Escena' },
+    { className: 'thumbs', role: 'group', 'aria-label': t.scene },
     ...SCENES.map((item) => {
       const thumb = createSceneThumb(item.id)
       scope.add(thumb.dispose)
@@ -27,7 +28,7 @@ export const createScenePicker = ({ scene, onSelect }: Options) => {
           onClick: () => onSelect(item.id),
         },
         thumb.element,
-        el('span', null, item.label),
+        el('span', null, item.label[lang]),
       )
       buttons.set(item.id, button)
       return button

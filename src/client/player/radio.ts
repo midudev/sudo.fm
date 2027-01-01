@@ -8,9 +8,10 @@
  */
 import { pickNextTrack } from '../../shared/ranking.ts'
 import type { PublicTrack } from '../../shared/types.ts'
-import { CHANNEL_PARAM, TRACK_PARAM, trackUrl } from '../../shared/site.ts'
+import { clearRadioParams, readChannel, TRACK_PARAM, trackUrl } from '../../shared/site.ts'
 import { filterTracksByVibe, isVibeId, parseVibeId, trackMatchesVibe, type VibeId } from '../../shared/vibes.ts'
 import { volumeToGain } from '../../shared/volume.ts'
+import { t } from '../lib/i18n.ts'
 import { createEmitter, createStore } from '../lib/store.ts'
 import { local } from '../lib/storage.ts'
 import { createDecks } from './decks.ts'
@@ -28,7 +29,7 @@ export interface RadioState {
   started: boolean
   volume: number
   muted: boolean
-  /** Short, discreet status message ("Señal perdida. Resintonizando…"). */
+  /** Short, discreet status message ("Signal lost. Tuning back in…"). */
   notice: string | null
 }
 
@@ -59,9 +60,6 @@ const MAX_CONSECUTIVE_ERRORS = 3
 /** Crossfade when somebody changes track, and when a track reaches its end. */
 const FADE_SKIP_S = 1.2
 const FADE_END_S = 2.5
-
-const NOTICE_PRESS_PLAY = 'Pulsa play o la barra espaciadora para escuchar'
-const NOTICE_RETUNING = 'Señal perdida. Resintonizando…'
 
 /** Position of the slider for somebody new: about 77 % of the gain. */
 const DEFAULT_VOLUME = 0.9
@@ -213,7 +211,7 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
       state.set({ status: 'paused', buffering: false })
       if (!(error instanceof DOMException && error.name === 'NotAllowedError')) return
       // The start screen already asks for the click.
-      if (started) notify(NOTICE_PRESS_PLAY)
+      if (started) notify(t.pressPlay)
       else state.set({ started: false })
     })
   }
@@ -287,7 +285,7 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     const id = popPlayable(forward) ?? peekNext() ?? localPick()
     if (!id) {
       state.set({ status: 'paused' })
-      notify('Fuera del aire', 0)
+      notify(t.offAir, 0)
       return
     }
     if (track) back.push(track.id)
@@ -341,7 +339,7 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     setOutput(level, level > 0 ? false : state.get().muted)
   }
 
-  const notifyVolume = () => notify(`Volumen ${Math.round(state.get().volume * 100)} %`, 1200)
+  const notifyVolume = () => notify(t.volumeAt(Math.round(state.get().volume * 100)), 1200)
 
   /** One keyboard step. Turning it down while muted stays silent. */
   const nudgeVolume = (step: number) => {
@@ -386,7 +384,7 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
       consecutiveErrors = 0
       state.set({ status: 'playing', buffering: false, started: true })
       const { notice } = state.get()
-      if (notice === NOTICE_PRESS_PLAY || notice === NOTICE_RETUNING) notify(null)
+      if (notice === t.pressPlay || notice === t.retuning) notify(null)
       events.emit('playing', { position: audio.currentTime })
     })
     on('pause', () => {
@@ -430,10 +428,10 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
       consecutiveErrors++
       if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS || failed.size >= tracks.length) {
         state.set({ status: 'paused', buffering: false })
-        notify('Señal perdida. Revisa tu conexión y pulsa play.', 0)
+        notify(t.signalLost, 0)
         return
       }
-      notify(NOTICE_RETUNING)
+      notify(t.retuning)
       setTimeout(() => next('error', wasPlaying), 1200)
     })
   }
@@ -450,10 +448,9 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     }
     const url = new URL(window.location.href)
     const shared = url.searchParams.get(TRACK_PARAM)
-    const channel = url.searchParams.get(CHANNEL_PARAM)
+    const channel = readChannel(url.searchParams)
     if (shared !== null || channel !== null) {
-      url.searchParams.delete(TRACK_PARAM)
-      url.searchParams.delete(CHANNEL_PARAM)
+      clearRadioParams(url.searchParams)
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
     }
 
@@ -474,7 +471,7 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
       const id = localPick()
       if (id) setTrack(byId.get(id)!, 'init', { play: false })
     }
-    if (shared && !sharedTrack) notify('Esa pista no está disponible. Sintonizando otra.', 6000)
+    if (shared && !sharedTrack) notify(t.trackUnavailable, 6000)
     state.set({ ready: true })
     const track = current()
     if (track) preconnect(track.src)
@@ -502,7 +499,7 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     restoreVolume,
     toggleMute,
     notify,
-    /** Absolute link that opens the radio on `trackId`. */
+    /** Absolute link that opens the radio on `trackId`, in the language of whoever gets it. */
     shareUrl: (trackId: string) => `${window.location.origin}${trackUrl(trackId)}`,
   }
 }

@@ -3,6 +3,7 @@
  * up on a visit is decided in sceneBag.ts.
  */
 import type { AmbienceKey } from './ambience.ts'
+import type { Localized } from './i18n.ts'
 
 export type SceneId =
   | 'study'
@@ -54,8 +55,9 @@ export type SceneId =
 
 export interface SceneDefinition {
   id: SceneId
-  label: string
-  subtitle: string
+  label: Localized
+  /** Describes the picture to whoever cannot see it. */
+  subtitle: Localized
   /** Recommended ambient sound mix when the user clicks "Ambiente de la escena". */
   ambiencePreset: Partial<Record<AmbienceKey, number>>
   /** How often it rains when this scene shows up. Without it, the scene has its own weather. */
@@ -65,302 +67,440 @@ export interface SceneDefinition {
 export const SCENES: readonly SceneDefinition[] = [
   {
     id: 'study',
-    label: 'Estudio',
-    subtitle: 'Alguien estudia de noche mientras la ciudad duerme',
+    label: { en: 'Study', es: 'Estudio' },
+    subtitle: {
+      en: 'Someone studies at night while the city sleeps',
+      es: 'Alguien estudia de noche mientras la ciudad duerme',
+    },
     ambiencePreset: { vinyl: 0.45 },
     rainChance: 0.45,
   },
   {
     id: 'kitten',
-    label: 'Gatito',
-    subtitle: 'Un gato en el tejado mirando la luna',
+    label: { en: 'Kitten', es: 'Gatito' },
+    subtitle: {
+      en: 'A cat on a rooftop looking at the moon',
+      es: 'Un gato en el tejado mirando la luna',
+    },
     ambiencePreset: { fire: 0.35, vinyl: 0.4 },
     rainChance: 0.3,
   },
   {
     id: 'cafe',
-    label: 'Café',
-    subtitle: 'Cafetería reflejada en la calle mojada',
+    label: { en: 'Café', es: 'Café' },
+    subtitle: {
+      en: 'A café reflected on the wet street',
+      es: 'Cafetería reflejada en la calle mojada',
+    },
     ambiencePreset: { cafe: 0.5 },
     rainChance: 0.6,
   },
   {
     id: 'cowork',
-    label: 'Coworking',
-    subtitle: 'Gente trabajando en la mesa larga de una cafetería al atardecer',
+    label: { en: 'Coworking', es: 'Coworking' },
+    subtitle: {
+      en: 'People working at the long table of a café at sunset',
+      es: 'Gente trabajando en la mesa larga de una cafetería al atardecer',
+    },
     ambiencePreset: { cafe: 0.5, vinyl: 0.35 },
     rainChance: 0.4,
   },
   {
     id: 'storm',
-    label: 'Tormenta',
-    subtitle: 'Un faro en mitad de la tormenta',
+    label: { en: 'Storm', es: 'Tormenta' },
+    subtitle: {
+      en: 'A lighthouse in the middle of a storm',
+      es: 'Un faro en mitad de la tormenta',
+    },
     ambiencePreset: { storm: 0.55 },
   },
   {
     id: 'cabin',
-    label: 'Cabaña',
-    subtitle: 'Cabaña humeante en un claro nevado',
+    label: { en: 'Cabin', es: 'Cabaña' },
+    subtitle: {
+      en: 'A cabin with a smoking chimney in a snowy clearing',
+      es: 'Cabaña humeante en un claro nevado',
+    },
     ambiencePreset: { fire: 0.55 },
   },
   {
     id: 'train',
-    label: 'Tren',
-    subtitle: 'Tren cruzando un viaducto al amanecer',
+    label: { en: 'Train', es: 'Tren' },
+    subtitle: {
+      en: 'A train crossing a viaduct at dawn',
+      es: 'Tren cruzando un viaducto al amanecer',
+    },
     ambiencePreset: { train: 0.25 },
     rainChance: 0.35,
   },
   {
     id: 'terrace',
-    label: 'Azotea',
-    subtitle: 'Azotea al atardecer con guirnaldas de luz',
+    label: { en: 'Rooftop', es: 'Azotea' },
+    subtitle: {
+      en: 'A rooftop at sunset with string lights',
+      es: 'Azotea al atardecer con guirnaldas de luz',
+    },
     ambiencePreset: { vinyl: 0.4, cafe: 0.25 },
     rainChance: 0.3,
   },
   {
     id: 'desk',
-    label: 'Escritorio',
-    subtitle: 'Una chica escribe con los cascos puestos y el gato duerme en la ventana',
+    label: { en: 'Desk', es: 'Escritorio' },
+    subtitle: {
+      en: 'A girl writes with her headphones on while the cat sleeps by the window',
+      es: 'Una chica escribe con los cascos puestos y el gato duerme en la ventana',
+    },
     ambiencePreset: { vinyl: 0.45 },
     rainChance: 0.45,
   },
   {
     id: 'hearth',
-    label: 'Chimenea',
-    subtitle: 'Un beagle duerme frente a la chimenea',
+    label: { en: 'Fireplace', es: 'Chimenea' },
+    subtitle: {
+      en: 'A beagle sleeps in front of the fireplace',
+      es: 'Un beagle duerme frente a la chimenea',
+    },
     ambiencePreset: { fire: 0.6 },
     rainChance: 0.35,
   },
   {
     id: 'campfire',
-    label: 'Campamento',
-    subtitle: 'Un gato duerme junto a la hoguera, bajo las estrellas',
+    label: { en: 'Campsite', es: 'Campamento' },
+    subtitle: {
+      en: 'A cat sleeps by the campfire, under the stars',
+      es: 'Un gato duerme junto a la hoguera, bajo las estrellas',
+    },
     ambiencePreset: { fire: 0.55 },
   },
   {
     id: 'beach',
-    label: 'Playa',
-    subtitle: 'La luna sobre el mar entre palmeras',
+    label: { en: 'Beach', es: 'Playa' },
+    subtitle: {
+      en: 'The moon over the sea between palm trees',
+      es: 'La luna sobre el mar entre palmeras',
+    },
     ambiencePreset: { vinyl: 0.4 },
   },
   {
     id: 'sakura',
-    label: 'Cerezos',
-    subtitle: 'Un torii en el agua mientras caen pétalos de cerezo',
+    label: { en: 'Sakura', es: 'Cerezos' },
+    subtitle: {
+      en: 'A torii gate in the water while cherry petals fall',
+      es: 'Un torii en el agua mientras caen pétalos de cerezo',
+    },
     ambiencePreset: { vinyl: 0.4 },
     rainChance: 0.25,
   },
   {
     id: 'aurora',
-    label: 'Aurora',
-    subtitle: 'Aurora boreal sobre un lago helado',
+    label: { en: 'Aurora', es: 'Aurora' },
+    subtitle: {
+      en: 'Northern lights over a frozen lake',
+      es: 'Aurora boreal sobre un lago helado',
+    },
     ambiencePreset: { fire: 0.3, vinyl: 0.3 },
   },
   {
     id: 'ocean',
-    label: 'Océano',
-    subtitle: 'Una ballena cruza despacio bajo el agua',
+    label: { en: 'Ocean', es: 'Océano' },
+    subtitle: {
+      en: 'A whale glides slowly underwater',
+      es: 'Una ballena cruza despacio bajo el agua',
+    },
     ambiencePreset: { vinyl: 0.45 },
   },
   {
     id: 'balloons',
-    label: 'Globos',
-    subtitle: 'Globos aerostáticos sobre un valle al amanecer',
+    label: { en: 'Balloons', es: 'Globos' },
+    subtitle: {
+      en: 'Hot air balloons over a valley at sunrise',
+      es: 'Globos aerostáticos sobre un valle al amanecer',
+    },
     ambiencePreset: { vinyl: 0.4 },
   },
   {
     id: 'moon',
-    label: 'Luna',
-    subtitle: 'La Tierra vista desde la superficie lunar',
+    label: { en: 'Moon', es: 'Luna' },
+    subtitle: {
+      en: 'The Earth seen from the surface of the Moon',
+      es: 'La Tierra vista desde la superficie lunar',
+    },
     ambiencePreset: { vinyl: 0.5 },
   },
   {
     id: 'desert',
-    label: 'Desierto',
-    subtitle: 'Una furgoneta aparcada bajo la Vía Láctea',
+    label: { en: 'Desert', es: 'Desierto' },
+    subtitle: {
+      en: 'A van parked under the Milky Way',
+      es: 'Una furgoneta aparcada bajo la Vía Láctea',
+    },
     ambiencePreset: { fire: 0.4, vinyl: 0.3 },
   },
   {
     id: 'ramen',
-    label: 'Ramen',
-    subtitle: 'Un puesto de ramen en una noche de lluvia',
+    label: { en: 'Ramen', es: 'Ramen' },
+    subtitle: {
+      en: 'A ramen stand on a rainy night',
+      es: 'Un puesto de ramen en una noche de lluvia',
+    },
     ambiencePreset: { cafe: 0.35 },
     rainChance: 0.5,
   },
   {
     id: 'onsen',
-    label: 'Termas',
-    subtitle: 'Capibaras en remojo en unas aguas termales mientras nieva',
+    label: { en: 'Hot spring', es: 'Termas' },
+    subtitle: {
+      en: 'Capybaras soaking in a hot spring while it snows',
+      es: 'Capibaras en remojo en unas aguas termales mientras nieva',
+    },
     ambiencePreset: { vinyl: 0.4 },
   },
   {
     id: 'road',
-    label: 'Autopista',
-    subtitle: 'Un coche hacia un atardecer de neón que no se acaba',
+    label: { en: 'Highway', es: 'Autopista' },
+    subtitle: {
+      en: 'A car driving into a neon sunset that never ends',
+      es: 'Un coche hacia un atardecer de neón que no se acaba',
+    },
     ambiencePreset: { vinyl: 0.45 },
   },
   {
     id: 'metro',
-    label: 'Metro',
-    subtitle: 'El último metro a casa, con medio vagón dormido',
+    label: { en: 'Subway', es: 'Metro' },
+    subtitle: {
+      en: 'The last subway home, with half the car asleep',
+      es: 'El último metro a casa, con medio vagón dormido',
+    },
     ambiencePreset: { train: 0.45, vinyl: 0.3 },
     rainChance: 0.4,
   },
   {
     id: 'library',
-    label: 'Biblioteca',
-    subtitle: 'Alguien lee de madrugada en una biblioteca enorme',
+    label: { en: 'Library', es: 'Biblioteca' },
+    subtitle: {
+      en: 'Someone reads late at night in a huge library',
+      es: 'Alguien lee de madrugada en una biblioteca enorme',
+    },
     ambiencePreset: { fire: 0.25, vinyl: 0.35 },
     rainChance: 0.4,
   },
   {
     id: 'ship',
-    label: 'Nave',
-    subtitle: 'Una tripulante y su robot frente a un planeta con anillos',
+    label: { en: 'Spaceship', es: 'Nave' },
+    subtitle: {
+      en: 'A crew member and her robot in front of a ringed planet',
+      es: 'Una tripulante y su robot frente a un planeta con anillos',
+    },
     ambiencePreset: { vinyl: 0.5 },
   },
   {
     id: 'airport',
-    label: 'Aeropuerto',
-    subtitle: 'Un último correo en la puerta de embarque al atardecer',
+    label: { en: 'Airport', es: 'Aeropuerto' },
+    subtitle: {
+      en: 'One last email at the boarding gate at sunset',
+      es: 'Un último correo en la puerta de embarque al atardecer',
+    },
     ambiencePreset: { cafe: 0.3, vinyl: 0.35 },
     rainChance: 0.3,
   },
   {
     id: 'office',
-    label: 'Oficina',
-    subtitle: 'Un equipo de producto trabajando con la ciudad a sus pies',
+    label: { en: 'Office', es: 'Oficina' },
+    subtitle: {
+      en: 'A product team at work with the city at their feet',
+      es: 'Un equipo de producto trabajando con la ciudad a sus pies',
+    },
     ambiencePreset: { cafe: 0.25, vinyl: 0.35 },
     rainChance: 0.3,
   },
   {
     id: 'booth',
-    label: 'Radio',
-    subtitle: 'Dos locutores en directo en la cabina, de madrugada',
+    label: { en: 'Radio', es: 'Radio' },
+    subtitle: {
+      en: 'Two hosts on air in the booth, late at night',
+      es: 'Dos locutores en directo en la cabina, de madrugada',
+    },
     ambiencePreset: { vinyl: 0.5 },
     rainChance: 0.4,
   },
   {
     id: 'aquarium',
-    label: 'Acuario',
-    subtitle: 'Medusas y una manta raya tras el cristal más grande de la ciudad',
+    label: { en: 'Aquarium', es: 'Acuario' },
+    subtitle: {
+      en: 'Jellyfish and a manta ray behind the biggest glass in the city',
+      es: 'Medusas y una manta raya tras el cristal más grande de la ciudad',
+    },
     ambiencePreset: { vinyl: 0.45 },
   },
   {
     id: 'neon',
-    label: 'Neón',
-    subtitle: 'Una azotea sobre una ciudad donde el tráfico vuela',
+    label: { en: 'Neon', es: 'Neón' },
+    subtitle: {
+      en: 'A rooftop above a city where the traffic flies',
+      es: 'Una azotea sobre una ciudad donde el tráfico vuela',
+    },
     ambiencePreset: { vinyl: 0.45 },
     rainChance: 0.55,
   },
   {
     id: 'jungle',
-    label: 'Selva',
-    subtitle: 'Un templo olvidado junto a una cascada',
+    label: { en: 'Jungle', es: 'Selva' },
+    subtitle: {
+      en: 'A forgotten temple next to a waterfall',
+      es: 'Un templo olvidado junto a una cascada',
+    },
     ambiencePreset: { vinyl: 0.35 },
     rainChance: 0.35,
   },
   {
     id: 'servers',
-    label: 'Centro de datos',
-    subtitle: 'Turno de noche en un pasillo de servidores',
+    label: { en: 'Data center', es: 'Centro de datos' },
+    subtitle: {
+      en: 'Night shift in a server aisle',
+      es: 'Turno de noche en un pasillo de servidores',
+    },
     ambiencePreset: { vinyl: 0.45 },
   },
   {
     id: 'arcade',
-    label: 'Recreativos',
-    subtitle: 'Alguien juega en un salón de máquinas lleno de neones',
+    label: { en: 'Arcade', es: 'Recreativos' },
+    subtitle: {
+      en: 'Someone plays in an arcade full of neon lights',
+      es: 'Alguien juega en un salón de máquinas lleno de neones',
+    },
     ambiencePreset: { vinyl: 0.4, cafe: 0.2 },
   },
   {
     id: 'records',
-    label: 'Vinilos',
-    subtitle: 'Una tarde rebuscando entre cajas en la tienda de discos',
+    label: { en: 'Records', es: 'Vinilos' },
+    subtitle: {
+      en: 'An afternoon digging through crates at the record store',
+      es: 'Una tarde rebuscando entre cajas en la tienda de discos',
+    },
     ambiencePreset: { vinyl: 0.55 },
     rainChance: 0.35,
   },
   {
     id: 'cinema',
-    label: 'Cine',
-    subtitle: 'La última sesión del día, vista desde las últimas filas',
+    label: { en: 'Cinema', es: 'Cine' },
+    subtitle: {
+      en: 'The last showing of the day, seen from the back rows',
+      es: 'La última sesión del día, vista desde las últimas filas',
+    },
     ambiencePreset: { vinyl: 0.35 },
   },
   {
     id: 'greenhouse',
-    label: 'Invernadero',
-    subtitle: 'Alguien riega las plantas en un invernadero antiguo por la mañana',
+    label: { en: 'Greenhouse', es: 'Invernadero' },
+    subtitle: {
+      en: 'Someone waters the plants in an old greenhouse in the morning',
+      es: 'Alguien riega las plantas en un invernadero antiguo por la mañana',
+    },
     ambiencePreset: { vinyl: 0.35 },
     rainChance: 0.5,
   },
   {
     id: 'observatory',
-    label: 'Observatorio',
-    subtitle: 'Una astrónoma mira las estrellas con la cúpula abierta',
+    label: { en: 'Observatory', es: 'Observatorio' },
+    subtitle: {
+      en: 'An astronomer watches the stars with the dome open',
+      es: 'Una astrónoma mira las estrellas con la cúpula abierta',
+    },
     ambiencePreset: { vinyl: 0.45 },
   },
   {
     id: 'bakery',
-    label: 'Panadería',
-    subtitle: 'Los primeros panes salen del horno antes de que amanezca',
+    label: { en: 'Bakery', es: 'Panadería' },
+    subtitle: {
+      en: 'The first loaves come out of the oven before dawn',
+      es: 'Los primeros panes salen del horno antes de que amanezca',
+    },
     ambiencePreset: { fire: 0.5 },
     rainChance: 0.35,
   },
   {
     id: 'clocks',
-    label: 'Relojería',
-    subtitle: 'Un relojero arregla un reloj rodeado de péndulos',
+    label: { en: 'Clockmaker', es: 'Relojería' },
+    subtitle: {
+      en: 'A clockmaker fixes a clock surrounded by pendulums',
+      es: 'Un relojero arregla un reloj rodeado de péndulos',
+    },
     ambiencePreset: { vinyl: 0.5 },
   },
   {
     id: 'wizard',
-    label: 'Torre del mago',
-    subtitle: 'Un mago remueve su caldero mientras el búho vigila',
+    label: { en: 'Wizard tower', es: 'Torre del mago' },
+    subtitle: {
+      en: 'A wizard stirs his cauldron while the owl keeps watch',
+      es: 'Un mago remueve su caldero mientras el búho vigila',
+    },
     ambiencePreset: { fire: 0.45, vinyl: 0.3 },
   },
   {
     id: 'classroom',
-    label: 'Aula',
-    subtitle: 'Alguien se queda leyendo en clase cuando ya se han ido todos',
+    label: { en: 'Classroom', es: 'Aula' },
+    subtitle: {
+      en: 'Someone stays in class reading when everyone else has left',
+      es: 'Alguien se queda leyendo en clase cuando ya se han ido todos',
+    },
     ambiencePreset: { vinyl: 0.45 },
     rainChance: 0.3,
   },
   {
     id: 'venice',
-    label: 'Venecia',
-    subtitle: 'Una góndola cruza el canal al anochecer',
+    label: { en: 'Venice', es: 'Venecia' },
+    subtitle: {
+      en: 'A gondola crosses the canal at dusk',
+      es: 'Una góndola cruza el canal al anochecer',
+    },
     ambiencePreset: { vinyl: 0.45 },
     rainChance: 0.35,
   },
   {
     id: 'tulips',
-    label: 'Molinos',
-    subtitle: 'Alguien pasa en bici entre tulipanes y molinos',
+    label: { en: 'Windmills', es: 'Molinos' },
+    subtitle: {
+      en: 'Someone cycles past tulips and windmills',
+      es: 'Alguien pasa en bici entre tulipanes y molinos',
+    },
     ambiencePreset: { vinyl: 0.4 },
     rainChance: 0.2,
   },
   {
     id: 'lisbon',
-    label: 'Tranvía',
-    subtitle: 'El tranvía 28 baja hacia el río entre azulejos',
+    label: { en: 'Tram', es: 'Tranvía' },
+    subtitle: {
+      en: 'Tram 28 heads down to the river between tiled walls',
+      es: 'El tranvía 28 baja hacia el río entre azulejos',
+    },
     ambiencePreset: { vinyl: 0.35, train: 0.15 },
     rainChance: 0.2,
   },
   {
     id: 'sailboat',
-    label: 'Velero',
-    subtitle: 'Un velero a la deriva en un mar que brilla bajo las estrellas',
+    label: { en: 'Sailboat', es: 'Velero' },
+    subtitle: {
+      en: 'A sailboat adrift on a sea that glows under the stars',
+      es: 'Un velero a la deriva en un mar que brilla bajo las estrellas',
+    },
     ambiencePreset: { vinyl: 0.45 },
   },
   {
     id: 'savanna',
-    label: 'Sabana',
-    subtitle: 'Jirafas y elefantes junto al agua mientras se pone el sol',
+    label: { en: 'Savanna', es: 'Sabana' },
+    subtitle: {
+      en: 'Giraffes and elephants by the water as the sun sets',
+      es: 'Jirafas y elefantes junto al agua mientras se pone el sol',
+    },
     ambiencePreset: { vinyl: 0.4, fire: 0.25 },
   },
   {
     id: 'penguins',
-    label: 'Antártida',
-    subtitle: 'Unos pingüinos curiosean junto a una base científica',
+    label: { en: 'Antarctica', es: 'Antártida' },
+    subtitle: {
+      en: 'Curious penguins next to a research station',
+      es: 'Unos pingüinos curiosean junto a una base científica',
+    },
     ambiencePreset: { vinyl: 0.4 },
   },
 ] as const

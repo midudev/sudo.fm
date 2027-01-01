@@ -3,21 +3,22 @@
  * Pure data shared by the client audio engine, mixer UI, and credits drawer.
  */
 
+import type { Localized } from './i18n.ts'
+
 export type AmbienceKey = 'rain' | 'storm' | 'cafe' | 'fire' | 'train' | 'vinyl'
 
 export interface AmbienceCredit {
   title: string
   author: string
   editor?: string
-  license: string
+  license: string | Localized
   licenseUrl: string
   sourceUrl: string
 }
 
 export interface AmbienceChannel {
   key: AmbienceKey
-  label: string
-  description: string
+  label: Localized
   shortcut?: string
   /** Path to real audio loop under /ambience/, or null for Web Audio synthesis. */
   audioSrc: string | null
@@ -30,8 +31,7 @@ export interface AmbienceChannel {
 export const AMBIENCE_CHANNELS: readonly AmbienceChannel[] = [
   {
     key: 'rain',
-    label: 'Lluvia',
-    description: 'Lluvia natural en estéreo',
+    label: { en: 'Rain', es: 'Lluvia' },
     shortcut: 'R',
     audioSrc: '/ambience/rain.mp3',
     defaultLevel: 0.5,
@@ -47,8 +47,7 @@ export const AMBIENCE_CHANNELS: readonly AmbienceChannel[] = [
   },
   {
     key: 'storm',
-    label: 'Tormenta',
-    description: 'Aguacero y truenos lejanos',
+    label: { en: 'Storm', es: 'Tormenta' },
     audioSrc: '/ambience/storm.mp3',
     defaultLevel: 0.5,
     gainScale: 0.72,
@@ -62,8 +61,7 @@ export const AMBIENCE_CHANNELS: readonly AmbienceChannel[] = [
   },
   {
     key: 'cafe',
-    label: 'Café',
-    description: 'Murmullo natural de cafetería',
+    label: { en: 'Café', es: 'Café' },
     shortcut: 'C',
     audioSrc: '/ambience/cafe.mp3',
     defaultLevel: 0.45,
@@ -78,8 +76,7 @@ export const AMBIENCE_CHANNELS: readonly AmbienceChannel[] = [
   },
   {
     key: 'fire',
-    label: 'Hoguera',
-    description: 'Crepitar cálido de chimenea',
+    label: { en: 'Fire', es: 'Hoguera' },
     shortcut: 'F',
     audioSrc: '/ambience/fire.mp3',
     defaultLevel: 0.45,
@@ -87,15 +84,14 @@ export const AMBIENCE_CHANNELS: readonly AmbienceChannel[] = [
     credit: {
       title: 'Fireplace',
       author: 'ezwa',
-      license: 'Dominio público',
+      license: { en: 'Public domain', es: 'Dominio público' },
       licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
       sourceUrl: 'https://soundbible.com/1543-Fireplace.html',
     },
   },
   {
     key: 'train',
-    label: 'Tren',
-    description: 'Traqueteo suave sobre vías',
+    label: { en: 'Train', es: 'Tren' },
     audioSrc: '/ambience/train.mp3',
     defaultLevel: 0.45,
     gainScale: 0.56,
@@ -109,8 +105,7 @@ export const AMBIENCE_CHANNELS: readonly AmbienceChannel[] = [
   },
   {
     key: 'vinyl',
-    label: 'Vinilo',
-    description: 'Efecto vinilo real en la música (calidez, wow 33⅓ RPM y crujido)',
+    label: { en: 'Vinyl', es: 'Vinilo' },
     shortcut: 'V',
     audioSrc: null,
     defaultLevel: 0.5,
@@ -125,6 +120,6 @@ export const AMBIENCE_BY_KEY: Record<AmbienceKey, AmbienceChannel> = Object.from
   AMBIENCE_CHANNELS.map((c) => [c.key, c]),
 ) as Record<AmbienceKey, AmbienceChannel>
 
-export const AMBIENCE_CREDITS: readonly (AmbienceCredit & { label: string })[] = AMBIENCE_CHANNELS.flatMap((c) =>
+export const AMBIENCE_CREDITS: readonly (AmbienceCredit & { label: Localized })[] = AMBIENCE_CHANNELS.flatMap((c) =>
   c.credit ? [{ ...c.credit, label: c.label }] : [],
 )

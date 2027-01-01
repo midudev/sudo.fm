@@ -1,4 +1,5 @@
 import { appendChildren, createScope, el, type Child, type Cleanup } from '../lib/dom.ts'
+import { t } from '../lib/i18n.ts'
 import { closeIcon } from './icons.ts'
 
 export type PanelId = 'music' | 'scene' | 'sounds' | 'focus'
@@ -22,7 +23,7 @@ export const createPanel = (label: string, onClose: () => void): PanelHandle => 
     {
       type: 'button',
       className: 'icon-btn panel-close',
-      'aria-label': 'Cerrar',
+      'aria-label': t.close,
       onClick: onClose,
     },
     closeIcon(),

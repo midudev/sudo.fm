@@ -36,12 +36,20 @@ describe('html template helper', () => {
 
 describe('static page renderer', () => {
   test('renders HomeShell with expected structure and track count', () => {
-    const shell = renderHomeShell(42)
+    const shell = renderHomeShell(42, 'es')
     expect(shell).toContain('<div class="viewport" data-crt data-waiting>')
     expect(shell).toContain('class="start"')
     expect(shell).toContain('42 canciones instrumentales')
     expect(shell).toContain('<svg viewBox="0 0 13 13"')
     expect(shell).toContain('href="/canciones"')
+    expect(shell).toContain('<a href="/en" hreflang="en" lang="en">English</a>')
+  })
+
+  test('the structure of HomeShell is the same in every language', () => {
+    const structure = (lang: 'en' | 'es') => renderHomeShell(42, lang).replace(/>[^<]+</g, '><').replace(/ (href|hreflang|lang|aria-label)="[^"]*"/g, '')
+    expect(structure('en')).toBe(structure('es'))
+    expect(renderHomeShell(42, 'en')).toContain('42 instrumental songs')
+    expect(renderHomeShell(42, 'en')).toContain('<a href="/es" hreflang="es" lang="es">Español</a>')
   })
 
   test('renders all static pages and escapes track metadata', () => {
@@ -49,6 +57,8 @@ describe('static page renderer', () => {
     const paths = pages.map((p) => p.path)
     expect(paths).toContain('/lofi-para-estudiar')
     expect(paths).toContain('/canciones')
+    expect(paths).toContain('/lofi-for-studying')
+    expect(paths).toContain('/songs')
     expect(paths).toContain('/404')
 
     const catalog = pages.find((p) => p.path === '/canciones')!
@@ -56,5 +66,20 @@ describe('static page renderer', () => {
     expect(catalog.body).toContain('Test &quot;Artist&quot;')
     expect(catalog.body).not.toContain('<Rain>')
     expect(catalog.body).not.toContain('<link rel="preload"')
+  })
+
+  test('every page stays in its language and links to itself in the other one', () => {
+    const pages = renderPages(sampleTracks)
+    const english = pages.find((p) => p.path === '/lofi-with-rain')!
+    expect(english.lang).toBe('en')
+    expect(english.body).toContain('href="/en?channel=rain"')
+    expect(pages.find((p) => p.path === '/songs')!.body).toContain('href="/en?track=midnight-rain"')
+    expect(english.body).toContain('<a href="/lofi-con-lluvia" hreflang="es" lang="es">Español</a>')
+    expect(english.body).not.toContain('href="/canciones"')
+
+    const spanish = pages.find((p) => p.path === '/lofi-con-lluvia')!
+    expect(spanish.body).toContain('href="/es?canal=rain"')
+    expect(spanish.body).toContain('<a href="/lofi-with-rain" hreflang="en" lang="en">English</a>')
+    expect(spanish.body).not.toContain('href="/songs"')
   })
 })

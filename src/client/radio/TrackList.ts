@@ -1,9 +1,11 @@
 import { credits as artists } from 'virtual:catalog'
 import { AMBIENCE_CREDITS } from '../../shared/ambience.ts'
+import { localize } from '../../shared/i18n.ts'
 import type { PublicTrack } from '../../shared/types.ts'
 import { filterTracksByVibe, VIBES, type VibeId } from '../../shared/vibes.ts'
 import { createScope, el, setPresenceAttr } from '../lib/dom.ts'
 import { formatTime } from '../lib/format.ts'
+import { lang, t } from '../lib/i18n.ts'
 import type { Likes } from '../likes.ts'
 import type { Radio } from '../player/radio.ts'
 import { heartIcon } from './icons.ts'
@@ -21,7 +23,7 @@ interface RowHandle {
 }
 
 const createLikedIcon = () =>
-  heartIcon({ className: 'track-liked', role: 'img', 'aria-hidden': false, 'aria-label': 'Favorita' })
+  heartIcon({ className: 'track-liked', role: 'img', 'aria-hidden': false, 'aria-label': t.favorite })
 
 const setRowLiked = (row: RowHandle, liked: boolean) => {
   if (liked && !row.likedIcon) {
@@ -45,16 +47,16 @@ export const createTrackList = ({ radio, likes, onSelectVibe }: Options) => {
       {
         type: 'button',
         className: 'choice',
-        title: item.description,
+        title: item.description[lang],
         onClick: () => onSelectVibe(item.id),
       },
-      item.label,
+      item.label[lang],
     ),
   }))
 
   const choices = el(
     'div',
-    { className: 'choices', role: 'group', 'aria-label': 'Canal' },
+    { className: 'choices', role: 'group', 'aria-label': t.channel },
     ...vibeButtons.map((item) => item.button),
   )
 
@@ -66,11 +68,11 @@ export const createTrackList = ({ radio, likes, onSelectVibe }: Options) => {
     const url = radio.shareUrl(current.id)
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-        await navigator.share({ title: `${current.title} en sudo.fm`, url })
+        await navigator.share({ title: t.shareTitle(current.title), url })
         return
       }
       await navigator.clipboard.writeText(url)
-      radio.notify('Enlace copiado')
+      radio.notify(t.linkCopied)
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
       radio.notify(url, 6000)
@@ -82,26 +84,26 @@ export const createTrackList = ({ radio, likes, onSelectVibe }: Options) => {
   const creditsParagraph = el(
     'p',
     null,
-    'Música de ',
+    t.musicBy,
     ...artists.map((artist, index) =>
       el(
         'span',
         null,
-        index === 0 ? '' : index === artists.length - 1 ? ' y ' : ', ',
+        index === 0 ? '' : index === artists.length - 1 ? t.lastArtist : ', ',
         artist.url ? el('a', { href: artist.url, target: '_blank', rel: 'noreferrer' }, artist.name) : artist.name,
       ),
     ),
-    ', con licencia ',
+    t.licensedUnder,
     el('a', { href: 'https://creativecommons.org/licenses/by/4.0/', target: '_blank', rel: 'noreferrer' }, 'CC BY 4.0'),
-    '. En algunas pistas se ha igualado el volumen o recortado el silencio final. Ambiente: ',
+    t.editsAndAmbience,
     ...AMBIENCE_CREDITS.map((credit, index) =>
       el(
         'span',
         null,
         index > 0 ? ', ' : '',
-        el('a', { href: credit.sourceUrl, target: '_blank', rel: 'noreferrer' }, `${credit.label} (${credit.author})`),
+        el('a', { href: credit.sourceUrl, target: '_blank', rel: 'noreferrer' }, `${credit.label[lang]} (${credit.author})`),
         ' ',
-        el('a', { href: credit.licenseUrl, target: '_blank', rel: 'noreferrer' }, credit.license),
+        el('a', { href: credit.licenseUrl, target: '_blank', rel: 'noreferrer' }, localize(credit.license, lang)),
       ),
     ),
     '.',
@@ -110,7 +112,7 @@ export const createTrackList = ({ radio, likes, onSelectVibe }: Options) => {
   const keysParagraph = el(
     'p',
     { className: 'panel-keys' },
-    'Teclas: espacio pausa, ← → cambian de pista, ↑ ↓ suben y bajan el volumen, mayús + ↓ lo deja al mínimo y mayús + ↑ lo recupera, M silencia, L guarda, S cambia de escena, E activa el modo CRT.',
+    t.keys,
   )
 
   const footer = el('footer', { className: 'panel-note' }, creditsParagraph, keysParagraph)
@@ -175,7 +177,7 @@ export const createTrackList = ({ radio, likes, onSelectVibe }: Options) => {
       }
 
       if (current) {
-        shareButton.textContent = `Copiar enlace de ${current.title}`
+        shareButton.textContent = t.copyLinkOf(current.title)
         if (!shareButton.isConnected) footer.insertBefore(shareButton, creditsParagraph)
       } else {
         shareButton.remove()
