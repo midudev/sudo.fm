@@ -1,6 +1,6 @@
 # Guía técnica
 
-Cómo está hecho sudo.fm, cómo se añaden canciones y cómo se publica. Lo básico está en el [README](../README.md).
+Cómo está hecho sudo.fm, cómo se añaden canciones y cómo se publica. Lo básico está en el [README](../README.es.md).
 
 ## Instalación
 
@@ -73,7 +73,7 @@ Cada push a `main` publica la web con [Workers Builds](https://developers.cloudf
 
 Esos dos comandos se configuran en Cloudflare, en **Workers & Pages → sudo-fm → Settings → Build**. La versión de Bun sale de `packageManager`, en `package.json`.
 
-Los cambios que solo tocan `docs/`, `README.md`, `SUNO_WORKFLOW.md` o `AGENTS.md` no publican nada.
+Los cambios que solo tocan `docs/`, `README.md`, `README.es.md`, `SUNO_WORKFLOW.md` o `AGENTS.md` no publican nada.
 
 Para publicar a mano, con lo que haya en tu carpeta: `bun run deploy`. También sube a R2 las canciones que falten.
 
@@ -110,23 +110,44 @@ Las cabeceras de seguridad de la web están en `public/_headers`.
 - Al acabar una canción pasa sola a la siguiente; si un audio falla, salta a otra (y se detiene tras 3 errores seguidos).
 - Recuerda volumen y mute (`localStorage`), y la última canción con su posición si fue hace < 6 h.
 - Media Session API: título, artwork y controles del sistema. El título de la pestaña muestra la canción actual.
-- `/?track=<id>` deja esa canción preparada y `/?canal=<canal>` sintoniza un canal. No hay autoplay al entrar: solo suena sin otro clic si vienes de una página de la propia web y has elegido ahí un canal o una canción, o si pulsaste antes de que cargara el JavaScript.
-- Atajos: están en el [README](../README.md#atajos). No se activan mientras escribes; las flechas no se interceptan en los sliders, ni `Space` en un botón enfocado con teclado.
+- `/?track=<id>` deja esa canción preparada y `/?canal=<canal>` (o `/?channel=<canal>`) sintoniza un canal. No hay autoplay al entrar: solo suena sin otro clic si vienes de una página de la propia web y has elegido ahí un canal o una canción, o si pulsaste antes de que cargara el JavaScript.
+- Atajos: están en el [README](../README.es.md#atajos). No se activan mientras escribes; las flechas no se interceptan en los sliders, ni `Space` en un botón enfocado con teclado.
+
+## Idiomas
+
+La web está en inglés y en español.
+
+- **`/` sale en el idioma de cada visita, sin redirecciones.** El build escribe la radio dos veces (`en.html` y `es.html`) y el Worker elige una (`src/worker/home.ts`): primero la que la persona haya elegido a mano, después la que pida su navegador (`Accept-Language`) y, si no pide ninguna de las dos, inglés. Es la única página por la que pasa el Worker (`runWorkerFirst`).
+- `/en` y `/es` son la radio en un idioma fijo. El enlace de la pantalla de inicio lleva a ellas y guarda la elección en la cookie `lang`, durante un año.
+- Las demás páginas tienen una dirección por idioma (`/songs` y `/canciones`) y se enlazan entre sí. Quien llega a una en inglés sigue en inglés al abrir la radio.
+- Los enlaces para compartir una canción van a `/`, así que cada cual la abre en su idioma.
+- La página 404 es una sola para toda la web y habla los dos idiomas.
+
+Dónde está cada texto:
+
+| Textos | Archivo |
+|---|---|
+| Radio: botones, avisos y paneles | `src/shared/messages.ts` |
+| Páginas: títulos, descripciones y contenido | `src/shared/pages.en.ts` y `src/shared/pages.es.ts` |
+| Nombres de escenas, canales y sonidos | junto a su definición: `scenes.ts`, `vibes.ts` y `ambience.ts` |
+| Direcciones y enlaces | `src/shared/site.ts` |
+
+Si falta una traducción, el typecheck falla. Para añadir un idioma, empieza por `LANGS`, en `src/shared/i18n.ts`: el typecheck señala casi todo lo que queda por traducir. Además necesita su manifiesto en `public/` y sus imágenes en `public/og/`.
 
 ## SEO y páginas
 
-Además de la radio hay páginas de HTML sin JavaScript: una por canal (`/lofi-para-estudiar`, `/lofi-para-programar`, `/lofi-con-lluvia`, `/lofi-de-noche`), `/canciones` con todo el catálogo y sus créditos, y `404.html`.
+Además de la radio hay páginas de HTML sin JavaScript, cada una en los dos idiomas: una por canal (`/lofi-para-estudiar`, `/lofi-for-studying`…), otra con todo el catálogo y sus créditos (`/canciones`, `/songs`), y `404.html`.
 
-- Títulos, descripciones y textos: `src/shared/pages.ts`. Los tests comprueban que caben en un resultado de búsqueda y que no se repiten. Las direcciones están en `src/shared/site.ts`.
-- `src/shared/seo.ts` genera las etiquetas `<head>`, los datos estructurados, `sitemap.xml` y `llms.txt`.
-- Cada página nueva necesita dos imágenes: `public/og/<slug>.png` (1200×630) y `public/covers/<slug>.webp` (480×270).
+- Títulos, descripciones y textos: `src/shared/pages.en.ts` y `src/shared/pages.es.ts`. Los tests comprueban que caben en un resultado de búsqueda y que no se repiten. Las direcciones están en `src/shared/site.ts`.
+- `src/shared/seo.ts` genera las etiquetas `<head>`, los datos estructurados, `sitemap.xml` y `llms.txt`. Cada página indica a los buscadores cuál es su versión en el otro idioma (`hreflang`). La portada en inglés es `/`, y la portada en español, `/es`.
+- Cada página nueva necesita una portada, `public/covers/<id>.webp` (480×270), y una imagen para compartir por idioma, `public/og/<id>-<idioma>.png` (1200×630), porque lleva texto.
 - El título de la pestaña solo cambia cuando suena música. Hasta entonces es el de la página, que es el que leen los buscadores.
 
 ## Rendimiento
 
-- El build deja la pantalla de inicio dentro de `index.html` (`src/client/pages/HomeShell.ts`) con los estilos incluidos, y la app adopta ese DOM al arrancar sin descartarlo.
+- El build deja la pantalla de inicio dentro del HTML de la radio (`src/client/pages/HomeShell.ts`) con los estilos incluidos, y la app adopta ese DOM al arrancar sin descartarlo.
 - Los estilos y un script pequeño van en línea, y la CSP los permite por hash. Lo calcula `vite/site-plugin.ts` en cada build.
-- Las páginas de canal, `/canciones` y `404.html` llevan también su portada dentro del HTML. Procura que cada `public/covers/<slug>.webp` no pase de 40 KB.
+- Las demás páginas llevan también su portada dentro del HTML. Procura que cada `public/covers/<id>.webp` no pase de 40 KB.
 - Ese script (`src/client/boot.ts`) elige la escena de la visita, pone de fondo un degradado con sus colores y pide sus archivos antes que los de la app. Los degradados se calculan en el build a partir de cada escena (`src/client/radio/scenes/glow.ts`). En desarrollo no existe, y la elección la hace `src/client/main.ts`.
 - La escena vive fuera de la interfaz (`src/client/radio/stage.ts`), así que se ve sin esperar a la app.
 - El catálogo viaja comprimido por columnas (`src/shared/catalogCodec.ts`) y en su propio archivo, para que un cambio no invalide la caché del resto.

@@ -26,7 +26,9 @@ bun run dev
 - Never automate suno.com (scraping, cookies, unofficial APIs): it breaks Suno's terms. Generation stays manual until there is official API access.
 - Scripts run with plain Node type stripping: use erasable TypeScript only and `.ts` import extensions.
 - Named exports, strict TypeScript, no component libraries.
-- Page text and metadata live in `src/shared/pages.ts` and never reach the client bundle; addresses live in `src/shared/site.ts`.
+- The site is in English and Spanish (`src/shared/i18n.ts`): every visible text needs both. Radio texts live in `src/shared/messages.ts`; names of scenes, channels and sounds live next to their definitions.
+- Page text and metadata live in `src/shared/pages.en.ts` and `src/shared/pages.es.ts` and never reach the client bundle; addresses live in `src/shared/site.ts`.
+- `README.md` (English) and `README.es.md` (Spanish) say the same: change both.
 - `src/client/pages/HomeShell.ts` must match the DOM structure that `RadioApp` adopts (the build prerenders it and `mountRadioApp` attaches to it).
 - The scene lives outside the UI views too (`src/client/radio/stage.ts`): views only tell it what to show. `src/client/boot.ts` is inlined in the HTML, so keep it tiny and never import the scene definitions there.
 - Scene helpers in `scenes/pixels.ts` must keep their output identical when optimized.

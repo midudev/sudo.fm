@@ -13,6 +13,10 @@
   <a href="https://sudo.fm"><strong>Escuchar en sudo.fm</strong></a>
 </p>
 
+<p align="center">
+  <a href="./README.md">English</a> · Español
+</p>
+
 ## Qué tiene
 
 - **485 canciones y 24 horas de música** instrumental, con cuatro canales: estudio, lluvia, noche y beats.
@@ -20,6 +24,7 @@
 - **Sonidos de ambiente** para mezclar con la música: lluvia, tormenta, café, hoguera, tren y vinilo.
 - **Temporizador de enfoque** de 25 y 50 minutos.
 - **Modo CRT**, para verlo como en una tele antigua.
+- **En español y en inglés.** La web sigue el idioma de tu navegador, y puedes cambiarlo en la pantalla de inicio.
 - **Sin registro ni estadísticas de escucha.** Tus favoritas, el volumen y lo último que sonó se guardan solo en tu navegador.
 
 <p align="center">
@@ -66,12 +71,12 @@ Cada push a `main` publica la web, siempre que pasen los tipos, el lint y los te
 
 ## Documentación
 
-- [Guía técnica](./docs/guia.md): desarrollo, [canciones](./docs/guia.md#añadir-canciones), [deploy](./docs/guia.md#deploy), [audio en R2](./docs/guia.md#audio-en-r2), reproductor y rendimiento.
+- [Guía técnica](./docs/guia.md): desarrollo, [canciones](./docs/guia.md#añadir-canciones), [idiomas](./docs/guia.md#idiomas), [deploy](./docs/guia.md#deploy), [audio en R2](./docs/guia.md#audio-en-r2), reproductor y rendimiento.
 - [Flujo con Suno](./SUNO_WORKFLOW.md): de una idea a una canción en antena.
 
 ## Música, sonidos y fuentes
 
-- **Canciones:** son de sus artistas, con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). El autor, el origen y los cambios de cada una están en `catalog/tracks.json`, y la web los acredita en `/canciones`. Los archivos no están en este repositorio.
+- **Canciones:** son de sus artistas, con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). El autor, el origen y los cambios de cada una están en `catalog/tracks.json`, y la web los acredita en [`/canciones`](https://sudo.fm/canciones). Los archivos no están en este repositorio.
 - **Sonidos de ambiente:** autores y licencias en [`public/ambience/CREDITS.md`](./public/ambience/CREDITS.md).
 - **Fuentes:** Geist, con licencia [SIL OFL 1.1](./public/fonts/LICENSE.txt).
 
