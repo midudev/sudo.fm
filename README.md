@@ -375,6 +375,12 @@ En producción las canciones salen del bucket `sudo-fm-audio`, conectado a `audi
 - `media-src`, en `public/_headers`, incluye `https://audio.sudo.fm`.
 - Nada borra canciones del bucket: si retiras una, deja de sonar, pero su archivo sigue ahí.
 
+## Música, sonidos y fuentes
+
+- **Canciones:** son de sus artistas, con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). El autor, el origen y los cambios de cada una están en `catalog/tracks.json`, y la web los acredita en `/canciones`. Los archivos no están en este repositorio.
+- **Sonidos de ambiente:** autores y licencias en [`public/ambience/CREDITS.md`](./public/ambience/CREDITS.md).
+- **Fuentes:** Geist, con licencia [SIL OFL 1.1](./public/fonts/LICENSE.txt).
+
 ## Estructura
 
 ```
