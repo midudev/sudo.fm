@@ -93,3 +93,8 @@ export const rollRain = (id: SceneId, last?: number, random: () => number = Math
   const chance = last === undefined ? usual : last > 0 ? usual * 0.35 : 1 - (1 - usual) * 0.5
   return random() < chance ? 0.3 + random() * 0.7 : 0
 }
+
+export const nextScene = (current: SceneId): SceneId => {
+  const idx = SCENE_IDS.indexOf(current)
+  return SCENE_IDS[(idx + 1) % SCENE_IDS.length]!
+}

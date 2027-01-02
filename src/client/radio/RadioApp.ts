@@ -3,7 +3,7 @@ import { DEFAULT_LANG, LOCALES, parseLang } from '../../shared/i18n.ts'
 import { formatOnlineCount } from '../../shared/presence.ts'
 import { generateRoomId } from '../../shared/room.ts'
 import { sceneForVibe } from '../../shared/sceneBag.ts'
-import { getScene, nextScene, soundsFor, type SceneId } from '../../shared/scenes.ts'
+import { nextScene, type SceneId } from '../../shared/sceneIds.ts'
 import { buildAtmosphereUrl, ROOM_PARAM } from '../../shared/share.ts'
 import { HOME_PATHS } from '../../shared/site.ts'
 import { sceneForBreak, sceneForHour } from '../../shared/timeScene.ts'
@@ -198,13 +198,22 @@ export const mountRadioApp = (
   const srHeading = el('h1', { className: 'sr-only' }, `sudo.fm · ${t.tagline}`)
   const offAir = el('p', { className: 'now-title' }, t.offAir)
 
+  let scenesMetaPromise: Promise<typeof import('../../shared/scenes.ts')> | null = null
+  const loadScenesMeta = () => (scenesMetaPromise ??= import('../../shared/scenes.ts'))
+
+  const syncSceneLabel = (id: SceneId) => {
+    void loadScenesMeta().then(({ getScene }) => {
+      if (visit.scene === id) stage.setLabel(getScene(id).subtitle[lang])
+    })
+  }
+
   const selectScene = (next: SceneId, { manual = true } = {}) => {
     if (next === visit.scene) return
     visit = { scene: next, rain: resolveSceneRain(next) }
     cleared = false
     if (manual) rememberScene(next)
     stage.show(next)
-    stage.setLabel(getScene(next).subtitle[lang])
+    syncSceneLabel(next)
     syncWeather()
     activeScenePicker?.setScene(next)
     applySceneSoundsIfActive()
@@ -345,9 +354,13 @@ export const mountRadioApp = (
   }
 
   const applySceneSoundsIfActive = () => {
-    if (sceneSounds && radio.state.get().started) {
-      ambience.applyPreset(soundsFor(visit.scene, visit.rain), SCENE_SOUNDS_FADE_S)
-    }
+    if (!sceneSounds || !radio.state.get().started) return
+    const target = visit
+    void loadScenesMeta().then(({ soundsFor }) => {
+      if (sceneSounds && radio.state.get().started && visit.scene === target.scene) {
+        ambience.applyPreset(soundsFor(target.scene, target.rain), SCENE_SOUNDS_FADE_S)
+      }
+    })
   }
 
   const syncQuiet = () => {
@@ -444,12 +457,13 @@ export const mountRadioApp = (
     const frame = stage.snapshot()
     if (!frame) return
     const track = radio.state.get().track
-    void import('./postcard.ts')
-      .then(({ exportPostcard }) =>
+    const sceneId = visit.scene
+    void Promise.all([import('./postcard.ts'), loadScenesMeta()])
+      .then(([{ exportPostcard }, { getScene }]) =>
         exportPostcard({
           frame,
-          sceneId: visit.scene,
-          sceneLabel: getScene(visit.scene).label[lang],
+          sceneId,
+          sceneLabel: getScene(sceneId).label[lang],
           trackTitle: track?.title,
           trackArtist: track?.artist,
         }),
@@ -512,8 +526,15 @@ export const mountRadioApp = (
     local.set(SCENE_SOUNDS_STORAGE, follow)
     sceneSounds = follow
     activeSoundMixer?.setFollowScene(follow)
-    if (follow) ambience.applyPreset(soundsFor(visit.scene, cleared ? 0 : visit.rain))
-    else ambience.muteAll()
+    if (follow) {
+      const target = visit
+      const rain = cleared ? 0 : target.rain
+      void loadScenesMeta().then(({ soundsFor }) => {
+        if (sceneSounds && visit.scene === target.scene) ambience.applyPreset(soundsFor(target.scene, rain))
+      })
+    } else {
+      ambience.muteAll()
+    }
   }
 
   const applyTimeScene = () => {
@@ -627,7 +648,11 @@ export const mountRadioApp = (
   // ── Reactive wiring ──
   syncCrt()
   stage.show(visit.scene)
-  stage.setLabel(getScene(visit.scene).subtitle[lang])
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(() => syncSceneLabel(visit.scene), { timeout: 3_000 })
+  } else {
+    window.setTimeout(() => syncSceneLabel(visit.scene), 1_000)
+  }
 
   // Time-of-day automatic scene clock.
   const timeInterval = window.setInterval(applyTimeScene, TIME_CHECK_MS)
@@ -745,7 +770,9 @@ export const mountRadioApp = (
       cycleScene: () => {
         const next = nextScene(visit.scene)
         selectScene(next, { manual: true })
-        radio.notify(getScene(next).label[lang], 1800)
+        void loadScenesMeta().then(({ getScene }) => {
+          if (visit.scene === next) radio.notify(getScene(next).label[lang], 1800)
+        })
       },
       toggleTracks: () => togglePanel('music'),
     }),

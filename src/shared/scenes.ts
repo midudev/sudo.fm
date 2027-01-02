@@ -4,9 +4,9 @@
  */
 import type { AmbienceKey } from './ambience.ts'
 import type { Localized } from './i18n.ts'
-import { SCENE_IDS, rollRain, type SceneId } from './sceneIds.ts'
+import { SCENE_IDS, nextScene, rollRain, type SceneId } from './sceneIds.ts'
 
-export { SCENE_IDS, rollRain, type SceneId }
+export { SCENE_IDS, nextScene, rollRain, type SceneId }
 
 export interface SceneAuthor {
   name: string
@@ -470,11 +470,6 @@ export const SCENES: readonly SceneDefinition[] = [
 const SCENE_BY_ID = new Map<string, SceneDefinition>(SCENES.map((s) => [s.id, s]))
 
 export const getScene = (id: SceneId): SceneDefinition => SCENE_BY_ID.get(id) ?? SCENES[0]!
-
-export const nextScene = (current: SceneId): SceneId => {
-  const idx = SCENES.findIndex((s) => s.id === current)
-  return SCENES[(idx + 1) % SCENES.length]!.id
-}
 
 /** The sounds of a scene, with rain only when it is raining there. */
 export const soundsFor = (id: SceneId, rain: number): Partial<Record<AmbienceKey, number>> => {
