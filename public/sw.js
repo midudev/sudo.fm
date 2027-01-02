@@ -1,11 +1,12 @@
 /**
  * Service Worker for sudo.fm PWA + offline playback.
  *
- * - Caches app shell, immutable /assets/*, /fonts/*, and /ambience/* loops.
- * - Caches played and favorited tracks in a bounded LRU audio cache so the
- *   radio keeps playing on planes, trains, and offline desks.
+ * - Caches app shell, immutable /assets/*, /fonts/*, /covers/*, and /ambience/* loops.
+ * - Serves /catalog.json with stale-while-revalidate so new tracks propagate cleanly.
+ * - Caches played and favorited tracks sequentially in a bounded LRU audio cache
+ *   and synthesizes 206 Partial Content responses for Range requests (Safari/WebKit safe).
  */
-const SHELL_CACHE = 'sudo-fm-shell-v1'
+const SHELL_CACHE = 'sudo-fm-shell-v2'
 const AUDIO_CACHE = 'sudo-fm-audio-v1'
 const MAX_AUDIO_ENTRIES = 15
 
@@ -53,10 +54,17 @@ const cacheAudioUrl = async (url) => {
   }
 }
 
+/** Downloads favorites sequentially so background caching never starves active playback. */
+const cacheAudioSequentially = async (urls) => {
+  for (const url of urls.slice(0, MAX_AUDIO_ENTRIES)) {
+    await cacheAudioUrl(url)
+  }
+}
+
 self.addEventListener('message', (event) => {
   const data = event.data
   if (!data || data.type !== 'CACHE_AUDIO' || !Array.isArray(data.urls)) return
-  event.waitUntil(Promise.all(data.urls.slice(0, MAX_AUDIO_ENTRIES).map(cacheAudioUrl)))
+  event.waitUntil(cacheAudioSequentially(data.urls))
 })
 
 const isAudioRequest = (url) =>
@@ -67,8 +75,44 @@ const isStaticAsset = (url) =>
   (url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/fonts/') ||
     url.pathname.startsWith('/ambience/') ||
-    url.pathname.startsWith('/covers/') ||
-    url.pathname === '/catalog.json')
+    url.pathname.startsWith('/covers/'))
+
+/** Builds a valid 206 Partial Content response from a cached full 200 audio response. */
+const respondWithRange = async (cached, rangeHeader) => {
+  if (!rangeHeader) return cached
+  const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim())
+  if (!match || (!match[1] && !match[2])) return cached
+
+  const buffer = await cached.arrayBuffer()
+  const total = buffer.byteLength
+  let start = 0
+  let end = total - 1
+  if (match[1]) {
+    start = Number(match[1])
+    end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1
+  } else {
+    start = Math.max(0, total - Number(match[2]))
+  }
+
+  if (start > end || start >= total) {
+    return new Response(null, {
+      status: 416,
+      statusText: 'Range Not Satisfiable',
+      headers: { 'Content-Range': `bytes */${total}` },
+    })
+  }
+
+  const slice = buffer.slice(start, end + 1)
+  const headers = new Headers(cached.headers)
+  headers.set('Accept-Ranges', 'bytes')
+  headers.set('Content-Range', `bytes ${start}-${end}/${total}`)
+  headers.set('Content-Length', String(slice.byteLength))
+  return new Response(slice, {
+    status: 206,
+    statusText: 'Partial Content',
+    headers,
+  })
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event
@@ -78,12 +122,12 @@ self.addEventListener('fetch', (event) => {
   // Never intercept WebSocket/API endpoints.
   if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return
 
-  // Audio files: serve from cache if available (offline-safe), otherwise fetch and cache non-range 200s.
+  // Audio files: serve from cache with Range support (Safari-safe), otherwise fetch from network.
   if (isAudioRequest(url)) {
     event.respondWith(
       caches.open(AUDIO_CACHE).then(async (cache) => {
         const cached = await cache.match(request.url)
-        if (cached) return cached
+        if (cached) return respondWithRange(cached, request.headers.get('range'))
         const response = await fetch(request)
         if (response.ok && response.status === 200 && !request.headers.has('range')) {
           void cache.put(request.url, response.clone()).then(() => trimCache(AUDIO_CACHE, MAX_AUDIO_ENTRIES))
@@ -94,7 +138,28 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Immutable assets, fonts, ambience loops: cache-first.
+  // Catalog JSON: stale-while-revalidate so new tracks propagate without blocking offline loads.
+  if (url.origin === self.location.origin && url.pathname === '/catalog.json') {
+    event.respondWith(
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        const cached = await cache.match(request)
+        const network = fetch(request)
+          .then((response) => {
+            if (response.ok) void cache.put(request, response.clone())
+            return response
+          })
+          .catch(() => null)
+        if (cached) {
+          event.waitUntil(network)
+          return cached
+        }
+        return (await network) || Response.error()
+      }),
+    )
+    return
+  }
+
+  // Immutable assets, fonts, covers, ambience loops: cache-first.
   if (isStaticAsset(url)) {
     event.respondWith(
       caches.open(SHELL_CACHE).then(async (cache) => {

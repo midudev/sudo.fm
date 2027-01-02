@@ -17,6 +17,8 @@ export const registerServiceWorker = (): void => {
 /** Asks the active Service Worker to cache favorite track URLs for offline playback. */
 export const cacheFavoriteAudio = (urls: readonly string[]): void => {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  if (connection?.saveData) return
   const target = navigator.serviceWorker.controller
   if (!target || urls.length === 0) return
   target.postMessage({ type: 'CACHE_AUDIO', urls: urls.slice(0, 15) })

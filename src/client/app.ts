@@ -53,7 +53,11 @@ export const startApp = ({ stage, scene, rain }: { stage: Stage; scene: SceneId;
     cacheFavoriteAudio(urls)
   }
   likes.store.subscribe(syncFavoriteCache)
-  setTimeout(syncFavoriteCache, 4_000)
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(syncFavoriteCache, { timeout: 8_000 })
+  } else {
+    window.setTimeout(syncFavoriteCache, 5_000)
+  }
 
   const root = document.getElementById('root')!
   // The build leaves the start screen in the HTML (src/client/pages/HomeShell.ts) and mountRadioApp adopts it.

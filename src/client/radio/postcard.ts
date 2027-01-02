@@ -2,7 +2,7 @@
  * Exports the live pixel-art scene as a crisp 1200x675 PNG postcard with track
  * info and sudo.fm branding, directly from the client canvas with zero server work.
  */
-import type { SceneId } from '../../shared/scenes.ts'
+import type { SceneId } from '../../shared/sceneIds.ts'
 import type { StageFrame } from './stage.ts'
 
 export interface PostcardOptions {
@@ -50,11 +50,11 @@ export const renderPostcardCanvas = ({ frame, sceneLabel, trackTitle, trackArtis
   ctx.fillRect(0, HEIGHT * 0.52, WIDTH, HEIGHT * 0.48)
 
   ctx.fillStyle = '#f6efe2'
-  ctx.font = '400 32px "Geist Pixel Square", monospace'
+  ctx.font = '400 32px "Geist Pixel", monospace'
   ctx.fillText('sudo.fm', 48, 72)
 
   if (trackTitle) {
-    ctx.font = '400 44px "Geist Pixel Square", monospace'
+    ctx.font = '400 44px "Geist Pixel", monospace'
     ctx.fillText(trackTitle.slice(0, 42), 48, HEIGHT - 96)
   }
 
@@ -68,6 +68,7 @@ export const renderPostcardCanvas = ({ frame, sceneLabel, trackTitle, trackArtis
 
 /** Downloads (or shares on mobile) a PNG postcard of the current scene. */
 export const exportPostcard = async (options: PostcardOptions): Promise<boolean> => {
+  await document.fonts?.ready
   const canvas = renderPostcardCanvas(options)
   const blob = await canvasToBlob(canvas)
   if (!blob) return false

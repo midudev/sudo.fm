@@ -17,22 +17,25 @@ import type { Ambience } from '../player/ambience.ts'
 import { connectMediaSession } from '../player/mediaSession.ts'
 import type { Radio } from '../player/radio.ts'
 import type { Presence } from '../presence.ts'
-import { createFocusTimer, createFocusTimerView } from './FocusTimer.ts'
+import { createFocusTimer } from './FocusTimer.ts'
 import { listIcon, pipIcon, placeIcon, soundsIcon, timerIcon } from './icons.ts'
 import { createPanel, type PanelHandle, type PanelId } from './Panel.ts'
-import { createPipController, supportsDocumentPip } from './pip.ts'
+import type { createPipController } from './pip.ts'
 import { createPlayer } from './Player.ts'
-import { exportPostcard } from './postcard.ts'
 import { createQuiet } from './quiet.ts'
 import { createRoomClient } from './roomClient.ts'
-import { createScenePicker } from './ScenePicker.ts'
+import type { createScenePicker } from './ScenePicker.ts'
 import { bindShortcuts } from './shortcuts.ts'
-import { createSoundMixer } from './SoundMixer.ts'
+import type { createSoundMixer } from './SoundMixer.ts'
 import type { Stage } from './stage.ts'
 import { mountStart } from './Start.ts'
 import { createStartAbout } from './StartAbout.ts'
-import { createTrackList } from './TrackList.ts'
 import { isCrtOn, rememberCrt, rememberScene, resolveSceneRain } from './visitScene.ts'
+
+const supportsDocumentPip = (): boolean => {
+  const api = (window as Window & { documentPictureInPicture?: { requestWindow?: unknown } }).documentPictureInPicture
+  return typeof api?.requestWindow === 'function'
+}
 
 export interface RadioAppOptions {
   radio: Radio
@@ -117,6 +120,7 @@ export const mountRadioApp = (
     Object.keys(initialAmbience).length > 0 ? initialAmbience : null
   let panelId: PanelId | null = null
   let panelHandle: PanelHandle | null = null
+  let panelToken = 0
   let activeScenePicker: ReturnType<typeof createScenePicker> | null = null
   let activeSoundMixer: ReturnType<typeof createSoundMixer> | null = null
 
@@ -238,8 +242,28 @@ export const mountRadioApp = (
     scope.add(connectMediaSession(radio, timer))
   }
 
-  const pip = supportsDocumentPip() ? createPipController({ radio, likes, stage, timer }) : null
-  if (pip) scope.add(pip.dispose)
+  let pip: ReturnType<typeof createPipController> | null = null
+  let pipModule: typeof import('./pip.ts') | null = null
+  const preloadPip = () => {
+    if (!pipModule) void import('./pip.ts').then((mod) => { pipModule = mod })
+  }
+  const togglePip = async () => {
+    if (!pip) {
+      const mod = pipModule ?? (await import('./pip.ts'))
+      pipModule = mod
+      pip = mod.createPipController({ radio, likes, stage, timer })
+      scope.add(pip.dispose)
+      scope.watch(
+        pip.state,
+        (s) => s.open,
+        (open) => {
+          pipTool?.setAttribute('aria-pressed', String(open))
+          if (pipTool) setTip(pipTool, open ? t.pipOff : t.pipOn)
+        },
+      )
+    }
+    pip.toggle()
+  }
 
   const quiet = createQuiet((isQuiet) => {
     viewport.toggleAttribute('data-quiet', isQuiet)
@@ -269,7 +293,7 @@ export const mountRadioApp = (
     onClick: () => togglePanel('focus'),
     content: timerIcon(),
   })
-  const pipTool = pip
+  const pipTool = supportsDocumentPip()
     ? el(
         'button',
         {
@@ -277,21 +301,15 @@ export const mountRadioApp = (
           className: 'icon-btn tool',
           'aria-label': t.pipMode,
           'aria-pressed': false,
-          onClick: () => pip.toggle(),
+          onClick: () => void togglePip(),
         },
         pipIcon(),
       )
     : null
-  if (pipTool && pip) {
+  if (pipTool) {
     setTip(pipTool, t.pipOn)
-    scope.watch(
-      pip.state,
-      (s) => s.open,
-      (open) => {
-        pipTool.setAttribute('aria-pressed', String(open))
-        setTip(pipTool, open ? t.pipOff : t.pipOn)
-      },
-    )
+    scope.on(pipTool, 'pointerenter', preloadPip, { once: true })
+    scope.on(pipTool, 'focus', preloadPip, { once: true })
   }
 
   const crtTool = el(
@@ -426,15 +444,19 @@ export const mountRadioApp = (
     const frame = stage.snapshot()
     if (!frame) return
     const track = radio.state.get().track
-    void exportPostcard({
-      frame,
-      sceneId: visit.scene,
-      sceneLabel: getScene(visit.scene).label[lang],
-      trackTitle: track?.title,
-      trackArtist: track?.artist,
-    }).then((ok) => {
-      if (ok) radio.notify(t.postcardSaved)
-    })
+    void import('./postcard.ts')
+      .then(({ exportPostcard }) =>
+        exportPostcard({
+          frame,
+          sceneId: visit.scene,
+          sceneLabel: getScene(visit.scene).label[lang],
+          trackTitle: track?.title,
+          trackArtist: track?.artist,
+        }),
+      )
+      .then((ok) => {
+        if (ok) radio.notify(t.postcardSaved)
+      })
   }
 
   const setRoomQueryParam = (roomId: string | null) => {
@@ -516,6 +538,7 @@ export const mountRadioApp = (
 
   const closePanel = () => {
     if (panelId === null) return
+    panelToken++
     panelTools[panelId].setAttribute('aria-expanded', 'false')
     panelId = null
     activeScenePicker = null
@@ -530,6 +553,7 @@ export const mountRadioApp = (
     if (panelId !== null) panelTools[panelId].setAttribute('aria-expanded', 'false')
     panelId = id
     panelTools[id].setAttribute('aria-expanded', 'true')
+    const token = ++panelToken
 
     const label = PANEL_LABELS[id]
     const newlyOpened = panelHandle === null
@@ -540,41 +564,6 @@ export const mountRadioApp = (
     activeScenePicker = null
     activeSoundMixer = null
 
-    if (id === 'music') {
-      const view = createTrackList({
-        radio,
-        likes,
-        onSelectChannel: selectChannel,
-        onShareAtmosphere: shareAtmosphere,
-        onToggleLive: toggleLive,
-      })
-      panelHandle.setContent(label, view.nodes, view.dispose)
-    } else if (id === 'scene') {
-      const view = createScenePicker({
-        scene: visit.scene,
-        followTime,
-        onSelect: (next) => selectScene(next, { manual: true }),
-        onFollowTime: setFollowTime,
-        onShareAtmosphere: shareAtmosphere,
-        onSavePostcard: savePostcard,
-      })
-      activeScenePicker = view
-      panelHandle.setContent(label, [view.element], view.dispose)
-    } else if (id === 'sounds') {
-      const view = createSoundMixer({ ambience, followScene: sceneSounds, onFollowScene: followScene })
-      activeSoundMixer = view
-      panelHandle.setContent(label, view.nodes, view.dispose)
-    } else {
-      const view = createFocusTimerView({
-        timer,
-        room,
-        onCreateRoom: createFocusRoom,
-        onCopyRoomLink: copyFocusRoomLink,
-        onLeaveRoom: leaveFocusRoom,
-      })
-      panelHandle.setContent(label, [view.element], view.dispose)
-    }
-
     if (newlyOpened) {
       stageEl.appendChild(panelHandle.element)
       panelHandle.focus()
@@ -582,6 +571,52 @@ export const mountRadioApp = (
 
     syncWaitingAndBottom()
     syncQuiet()
+
+    const mount = async () => {
+      if (id === 'music') {
+        const { createTrackList } = await import('./TrackList.ts')
+        if (token !== panelToken || !panelHandle) return
+        const view = createTrackList({
+          radio,
+          likes,
+          onSelectChannel: selectChannel,
+          onShareAtmosphere: shareAtmosphere,
+          onToggleLive: toggleLive,
+        })
+        panelHandle.setContent(label, view.nodes, view.dispose)
+      } else if (id === 'scene') {
+        const { createScenePicker } = await import('./ScenePicker.ts')
+        if (token !== panelToken || !panelHandle) return
+        const view = createScenePicker({
+          scene: visit.scene,
+          followTime,
+          onSelect: (next) => selectScene(next, { manual: true }),
+          onFollowTime: setFollowTime,
+          onShareAtmosphere: shareAtmosphere,
+          onSavePostcard: savePostcard,
+        })
+        activeScenePicker = view
+        panelHandle.setContent(label, [view.element], view.dispose)
+      } else if (id === 'sounds') {
+        const { createSoundMixer } = await import('./SoundMixer.ts')
+        if (token !== panelToken || !panelHandle) return
+        const view = createSoundMixer({ ambience, followScene: sceneSounds, onFollowScene: followScene })
+        activeSoundMixer = view
+        panelHandle.setContent(label, view.nodes, view.dispose)
+      } else {
+        const { createFocusTimerView } = await import('./FocusTimerView.ts')
+        if (token !== panelToken || !panelHandle) return
+        const view = createFocusTimerView({
+          timer,
+          room,
+          onCreateRoom: createFocusRoom,
+          onCopyRoomLink: copyFocusRoomLink,
+          onLeaveRoom: leaveFocusRoom,
+        })
+        panelHandle.setContent(label, [view.element], view.dispose)
+      }
+    }
+    void mount()
   }
 
   const togglePanel = (id: PanelId) => {

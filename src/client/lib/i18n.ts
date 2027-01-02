@@ -1,10 +1,13 @@
-/** The texts of the radio, in the language of this page. */
+/** The texts of the radio, loaded only for the language of this page. */
 import { LANG_COOKIE, type Lang } from '../../shared/i18n.ts'
-import { MESSAGES } from '../../shared/messages.ts'
+import type { Messages } from '../../shared/messages.ts'
 import { lang } from './lang.ts'
 
 export { lang }
-export const t = MESSAGES[lang]
+export const t: Messages =
+  lang === 'es'
+    ? (await import('../../shared/messages.es.ts')).es
+    : (await import('../../shared/messages.en.ts')).en
 
 const ONE_YEAR_S = 31_536_000
 

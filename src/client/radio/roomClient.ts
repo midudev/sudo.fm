@@ -1,6 +1,7 @@
 /**
  * Lightweight WebSocket client for ephemeral Focus Rooms (`/api/room/:roomId`).
  * Synchronizes participant count, channel (played in Live Mode), and Pomodoro state.
+ * Closes cleanly on `pagehide` so Focus Rooms never break bfcache.
  */
 import { PRESENCE_KEEPALIVE_MS, PRESENCE_PING, PRESENCE_PONG, nextReconnectDelay } from '../../shared/presence.ts'
 import {
@@ -54,6 +55,7 @@ export const createRoomClient = (): RoomClient => {
   let keepaliveId: number | null = null
   let reconnectId: number | null = null
   let attempt = 0
+  let awaitingPong = false
 
   const clearTimers = () => {
     if (keepaliveId !== null) {
@@ -66,14 +68,15 @@ export const createRoomClient = (): RoomClient => {
     }
   }
 
-  const closeSocket = () => {
+  const closeSocket = (reason = 'leave') => {
     clearTimers()
+    awaitingPong = false
     const current = socket
     socket = null
     if (!current) return
     try {
       if (current.readyState === WebSocket.OPEN || current.readyState === WebSocket.CONNECTING) {
-        current.close(1000, 'leave')
+        current.close(1000, reason)
       }
     } catch {
       // Ignore already closed.
@@ -95,14 +98,24 @@ export const createRoomClient = (): RoomClient => {
     ws.addEventListener('open', () => {
       if (disposed || socket !== ws) return
       attempt = 0
+      awaitingPong = false
       state.set({ connected: true })
       keepaliveId = window.setInterval(() => {
-        if (ws.readyState === WebSocket.OPEN) ws.send(PRESENCE_PING)
+        if (disposed || socket !== ws || ws.readyState !== WebSocket.OPEN) return
+        if (awaitingPong) {
+          // Half-open connection missed the previous edge pong: recycle cleanly.
+          ws.close()
+          return
+        }
+        awaitingPong = true
+        ws.send(PRESENCE_PING)
       }, PRESENCE_KEEPALIVE_MS)
     })
 
     ws.addEventListener('message', (event) => {
-      if (disposed || socket !== ws || event.data === PRESENCE_PONG) return
+      if (disposed || socket !== ws) return
+      awaitingPong = false
+      if (event.data === PRESENCE_PONG) return
       const snap = parseRoomSnapshot(event.data)
       if (!snap) return
       state.set({ count: snap.count, vibe: snap.vibe, timer: snap.timer })
@@ -112,21 +125,53 @@ export const createRoomClient = (): RoomClient => {
     ws.addEventListener('close', () => {
       if (socket !== ws) return
       clearTimers()
+      awaitingPong = false
       socket = null
       state.set({ connected: false })
       const active = state.get().room
-      if (!disposed && active === roomId) scheduleReconnect(roomId)
+      if (!disposed && active === roomId && navigator.onLine !== false) scheduleReconnect(roomId)
     })
   }
 
   const scheduleReconnect = (roomId: string) => {
-    if (disposed || reconnectId !== null) return
+    if (disposed || reconnectId !== null || navigator.onLine === false) return
     const delay = nextReconnectDelay(attempt++)
     reconnectId = window.setTimeout(() => {
       reconnectId = null
       if (state.get().room === roomId) connect(roomId)
     }, delay)
   }
+
+  const onOnline = () => {
+    const active = state.get().room
+    if (disposed || !active) return
+    clearTimers()
+    attempt = 0
+    connect(active)
+  }
+
+  const onOffline = () => {
+    closeSocket('offline')
+    state.set({ connected: false })
+  }
+
+  const onPageHide = () => {
+    closeSocket('bye')
+    state.set({ connected: false })
+  }
+
+  const onPageShow = (event: PageTransitionEvent) => {
+    const active = state.get().room
+    if (!event.persisted || disposed || !active) return
+    clearTimers()
+    attempt = 0
+    connect(active)
+  }
+
+  window.addEventListener('online', onOnline)
+  window.addEventListener('offline', onOffline)
+  window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('pageshow', onPageShow)
 
   const join = (roomId: string) => {
     const clean = roomId.trim().toLowerCase()
@@ -138,7 +183,7 @@ export const createRoomClient = (): RoomClient => {
   }
 
   const leave = () => {
-    closeSocket()
+    closeSocket('leave')
     state.set({ room: null, connected: false, count: 0, vibe: null, timer: null })
   }
 
@@ -150,8 +195,13 @@ export const createRoomClient = (): RoomClient => {
   const sendTimer = (timer: RoomTimerState) => send(encodeRoomMessage({ type: 'timer', timer }))
 
   const dispose = () => {
+    if (disposed) return
     disposed = true
-    closeSocket()
+    closeSocket('dispose')
+    window.removeEventListener('online', onOnline)
+    window.removeEventListener('offline', onOffline)
+    window.removeEventListener('pagehide', onPageHide)
+    window.removeEventListener('pageshow', onPageShow)
   }
 
   return { state, on: events.on, join, leave, sendVibe, sendTimer, dispose }
