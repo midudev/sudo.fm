@@ -1,11 +1,18 @@
-import { formatTag } from '../lib/format.ts'
+import { formatTag, formatTime } from '../lib/format.ts'
 import type { Radio } from './radio.ts'
+
+export interface TitleTimerSource {
+  state: {
+    get(): { running: boolean; remaining: number }
+    subscribe(fn: () => void): () => void
+  }
+}
 
 /**
  * Keeps the OS media controls (lock screen, media keys, headphones) and the
- * tab title in sync with the radio.
+ * tab title in sync with the radio and active focus timer.
  */
-export const connectMediaSession = (radio: Radio): void => {
+export const connectMediaSession = (radio: Radio, timer?: TitleTimerSource): (() => void) => {
   const pageTitle = document.title
   const mediaSession = 'mediaSession' in navigator ? navigator.mediaSession : null
 
@@ -41,11 +48,25 @@ export const connectMediaSession = (radio: Radio): void => {
   let lastTrackId: string | null = null
   let lastStatus: string | null = null
 
-  const sync = () => {
+  const updateTitle = () => {
     const { track, status, started } = radio.state.get()
     const playing = status === 'playing'
-    // Until the music starts the title belongs to the page: it is the one search engines read.
-    document.title = track && started ? `${playing ? '▶ ' : ''}${track.title} · sudo.fm` : pageTitle
+    const timerSnap = timer?.state.get()
+    const timerPrefix = timerSnap?.running ? `${formatTime(timerSnap.remaining)} · ` : ''
+    // Until the music or timer starts, the title belongs to the page: it is the one search engines read.
+    if (track && started) {
+      document.title = `${timerPrefix}${playing ? '▶ ' : ''}${track.title} · sudo.fm`
+    } else if (timerPrefix) {
+      document.title = `${timerPrefix}sudo.fm`
+    } else {
+      document.title = pageTitle
+    }
+  }
+
+  const sync = () => {
+    const { track, status } = radio.state.get()
+    const playing = status === 'playing'
+    updateTitle()
 
     if (!mediaSession) return
     if (track && track.id !== lastTrackId) {
@@ -67,8 +88,16 @@ export const connectMediaSession = (radio: Radio): void => {
     }
   }
 
-  radio.state.subscribe(sync)
-  radio.on('seeked', updatePosition)
-  radio.on('trackchange', () => queueMicrotask(updatePosition))
+  const unsubRadio = radio.state.subscribe(sync)
+  const unsubTimer = timer?.state.subscribe(updateTitle)
+  const unsubSeek = radio.on('seeked', updatePosition)
+  const unsubChange = radio.on('trackchange', () => queueMicrotask(updatePosition))
   sync()
+
+  return () => {
+    unsubRadio()
+    unsubTimer?.()
+    unsubSeek()
+    unsubChange()
+  }
 }

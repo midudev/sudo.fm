@@ -37,6 +37,7 @@ export const PAGE_LINKS: Readonly<Record<Lang, readonly PageLink[]>> = {
     { id: 'beats', path: '/lofi-for-coding', label: 'Lofi for coding' },
     { id: 'rain', path: '/lofi-with-rain', label: 'Lofi with rain' },
     { id: 'night', path: '/late-night-lofi', label: 'Late night lofi' },
+    { id: 'ambient', path: '/ambient-piano-lofi', label: 'Ambient piano lofi' },
     { id: 'songs', path: '/songs', label: 'Songs and artists' },
   ],
   es: [
@@ -44,6 +45,7 @@ export const PAGE_LINKS: Readonly<Record<Lang, readonly PageLink[]>> = {
     { id: 'beats', path: '/lofi-para-programar', label: 'Lo-fi para programar' },
     { id: 'rain', path: '/lofi-con-lluvia', label: 'Lo-fi con lluvia' },
     { id: 'night', path: '/lofi-de-noche', label: 'Lo-fi de noche' },
+    { id: 'ambient', path: '/lofi-ambient-piano', label: 'Lo-fi ambient y piano' },
     { id: 'songs', path: '/canciones', label: 'Canciones y artistas' },
   ],
 }

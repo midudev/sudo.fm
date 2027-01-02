@@ -2,7 +2,7 @@
  * Hybrid ambient soundscape & real vinyl audio DSP engine (Web Audio API).
  *
  * - Natural environments (rain, storm, cafe chatter, fireplace, night train)
- *   play real, permissively licensed stereo field recordings (`public/ambience/*.mp3`)
+ *   play real, permissively licensed stereo field recordings (`public/ambience/*.m4a`)
  *   fetched lazily on first use, trimmed of codec padding, and equal-power
  *   crossfaded in PCM memory for zero-gap infinite looping in every browser.
  * - `vinyl` processes the live signal of the radio's `<audio>` elements through an authentic
@@ -25,6 +25,7 @@ export interface AmbienceState {
   fire: number
   train: number
   vinyl: number
+  brown: number
   loading: Partial<Record<AmbienceKey, boolean>>
   supported: boolean
 }
@@ -186,6 +187,28 @@ const createVinylBuffer = (ctx: AudioContext, seconds = 12): AudioBuffer => {
   return buffer
 }
 
+/** Deep, warm stereo Brownian noise for masking office or city chatter. */
+const createBrownNoiseBuffer = (ctx: AudioContext, seconds = 12): AudioBuffer => {
+  const length = Math.floor(ctx.sampleRate * seconds)
+  const buffer = ctx.createBuffer(2, length, ctx.sampleRate)
+  for (let ch = 0; ch < 2; ch++) {
+    const out = buffer.getChannelData(ch)
+    const rand = mulberry32(9103 + ch * 1777)
+    let last = 0
+    for (let i = 0; i < length; i++) {
+      const white = rand() * 2 - 1
+      last = (last + 0.02 * white) / 1.02
+      out[i] = last * 1.9
+    }
+    const fade = Math.min(4096, Math.floor(length / 10))
+    for (let i = 0; i < fade; i++) {
+      const t = i / fade
+      out[i] = out[i]! * Math.sin(t * Math.PI * 0.5) + out[length - fade + i]! * Math.cos(t * Math.PI * 0.5)
+    }
+  }
+  return buffer
+}
+
 /** Gentle stereo pink-noise fallback ONLY used if an audio file fails to fetch offline. */
 const createFallbackNoiseBuffer = (ctx: AudioContext, seed: number, seconds = 6): AudioBuffer => {
   const length = Math.floor(ctx.sampleRate * seconds)
@@ -231,6 +254,8 @@ export const createAmbience = (radioAudio: readonly HTMLAudioElement[] = []) => 
       typeof saved?.train === 'number' && saved.train > 0 ? clamp01(saved.train) : AMBIENCE_BY_KEY.train.defaultLevel,
     vinyl:
       typeof saved?.vinyl === 'number' && saved.vinyl > 0 ? clamp01(saved.vinyl) : AMBIENCE_BY_KEY.vinyl.defaultLevel,
+    brown:
+      typeof saved?.brown === 'number' && saved.brown > 0 ? clamp01(saved.brown) : AMBIENCE_BY_KEY.brown.defaultLevel,
   }
 
   const state = createStore<AmbienceState>({
@@ -240,6 +265,7 @@ export const createAmbience = (radioAudio: readonly HTMLAudioElement[] = []) => 
     fire: 0,
     train: 0,
     vinyl: 0,
+    brown: 0,
     loading: {},
     supported,
   })
@@ -297,13 +323,24 @@ export const createAmbience = (radioAudio: readonly HTMLAudioElement[] = []) => 
         gain.connect(hp)
         hp.connect(lp)
         lp.connect(master)
+      } else if (def.key === 'brown') {
+        const lp = ctx.createBiquadFilter()
+        lp.type = 'lowpass'
+        lp.frequency.value = 520
+        gain.connect(lp)
+        lp.connect(master)
       } else {
         gain.connect(master)
       }
 
       map[def.key] = {
         gain,
-        buffer: def.key === 'vinyl' ? createVinylBuffer(ctx, 12) : null,
+        buffer:
+          def.key === 'vinyl'
+            ? createVinylBuffer(ctx, 12)
+            : def.key === 'brown'
+              ? createBrownNoiseBuffer(ctx, 12)
+              : null,
         source: null,
         fetchPromise: null,
         stopTimer: null,
@@ -444,7 +481,7 @@ export const createAmbience = (radioAudio: readonly HTMLAudioElement[] = []) => 
 
     const def = AMBIENCE_BY_KEY[key]
     if (!def.audioSrc) {
-      rt.buffer = createVinylBuffer(audioCtx, 12)
+      rt.buffer = key === 'brown' ? createBrownNoiseBuffer(audioCtx, 12) : createVinylBuffer(audioCtx, 12)
       return rt.buffer
     }
 

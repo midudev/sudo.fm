@@ -1,0 +1,68 @@
+{
+  "name": "sudo-fm",
+  "displayName": "sudo.fm — Lofi Focus Radio",
+  "description": "Instrumental lofi focus radio with ambient sounds and Pomodoro timer inside VS Code & Cursor.",
+  "version": "0.1.0",
+  "publisher": "midudev",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://sudo.fm",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/midudev/sudo.fm.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --external:vscode --outfile=dist/extension.js",
+    "package": "vsce package"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "sudoFm.open",
+        "title": "sudo.fm: Open Radio Panel"
+      },
+      {
+        "command": "sudoFm.toggle",
+        "title": "sudo.fm: Play / Pause"
+      },
+      {
+        "command": "sudoFm.next",
+        "title": "sudo.fm: Next Track"
+      },
+      {
+        "command": "sudoFm.switchChannel",
+        "title": "sudo.fm: Switch Channel"
+      },
+      {
+        "command": "sudoFm.startTimer",
+        "title": "sudo.fm: Focus Timer"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "sudoFm.toggle",
+        "key": "ctrl+alt+p",
+        "mac": "cmd+alt+p"
+      },
+      {
+        "command": "sudoFm.next",
+        "key": "ctrl+alt+n",
+        "mac": "cmd+alt+n"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.90.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}

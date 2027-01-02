@@ -1,5 +1,5 @@
 import { recordManualScene, type SceneBagState } from '../../shared/sceneBag.ts'
-import { rollRain, SCENE_IDS, type SceneId } from '../../shared/scenes.ts'
+import { rollRain, SCENE_IDS, type SceneId } from '../../shared/sceneIds.ts'
 import { local } from '../lib/storage.ts'
 import { chooseScene, SCENE_BAG_STORAGE } from './chooseScene.ts'
 
@@ -28,6 +28,11 @@ export const resolveSceneRain = (scene: SceneId): number => {
   return rain
 }
 
-export const isCrtOn = (): boolean => local.get<boolean>(CRT_STORAGE) ?? true
+export const isCrtOn = (): boolean => {
+  const param = new URLSearchParams(window.location.search).get('crt')
+  if (param === '0' || param === 'false') return false
+  if (param === '1' || param === 'true') return true
+  return local.get<boolean>(CRT_STORAGE) ?? true
+}
 
 export const rememberCrt = (crt: boolean): void => local.set(CRT_STORAGE, crt)

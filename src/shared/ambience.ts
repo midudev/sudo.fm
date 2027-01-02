@@ -5,7 +5,7 @@
 
 import type { Localized } from './i18n.ts'
 
-export type AmbienceKey = 'rain' | 'storm' | 'cafe' | 'fire' | 'train' | 'vinyl'
+export type AmbienceKey = 'rain' | 'storm' | 'cafe' | 'fire' | 'train' | 'vinyl' | 'brown'
 
 export interface AmbienceCredit {
   title: string
@@ -33,7 +33,7 @@ export const AMBIENCE_CHANNELS: readonly AmbienceChannel[] = [
     key: 'rain',
     label: { en: 'Rain', es: 'Lluvia' },
     shortcut: 'R',
-    audioSrc: '/ambience/rain.mp3',
+    audioSrc: '/ambience/rain.m4a',
     defaultLevel: 0.5,
     gainScale: 0.65,
     credit: {
@@ -48,7 +48,7 @@ export const AMBIENCE_CHANNELS: readonly AmbienceChannel[] = [
   {
     key: 'storm',
     label: { en: 'Storm', es: 'Tormenta' },
-    audioSrc: '/ambience/storm.mp3',
+    audioSrc: '/ambience/storm.m4a',
     defaultLevel: 0.5,
     gainScale: 0.72,
     credit: {
@@ -63,7 +63,7 @@ export const AMBIENCE_CHANNELS: readonly AmbienceChannel[] = [
     key: 'cafe',
     label: { en: 'Café', es: 'Café' },
     shortcut: 'C',
-    audioSrc: '/ambience/cafe.mp3',
+    audioSrc: '/ambience/cafe.m4a',
     defaultLevel: 0.45,
     gainScale: 0.6,
     credit: {
@@ -78,7 +78,7 @@ export const AMBIENCE_CHANNELS: readonly AmbienceChannel[] = [
     key: 'fire',
     label: { en: 'Fire', es: 'Hoguera' },
     shortcut: 'F',
-    audioSrc: '/ambience/fire.mp3',
+    audioSrc: '/ambience/fire.m4a',
     defaultLevel: 0.45,
     gainScale: 0.62,
     credit: {
@@ -92,7 +92,7 @@ export const AMBIENCE_CHANNELS: readonly AmbienceChannel[] = [
   {
     key: 'train',
     label: { en: 'Train', es: 'Tren' },
-    audioSrc: '/ambience/train.mp3',
+    audioSrc: '/ambience/train.m4a',
     defaultLevel: 0.45,
     gainScale: 0.56,
     credit: {
@@ -110,6 +110,15 @@ export const AMBIENCE_CHANNELS: readonly AmbienceChannel[] = [
     audioSrc: null,
     defaultLevel: 0.5,
     gainScale: 0.36,
+    credit: null,
+  },
+  {
+    key: 'brown',
+    label: { en: 'Brown noise', es: 'Ruido marrón' },
+    shortcut: 'B',
+    audioSrc: null,
+    defaultLevel: 0.45,
+    gainScale: 0.55,
     credit: null,
   },
 ] as const

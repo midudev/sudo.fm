@@ -81,13 +81,15 @@ describe('static page renderer', () => {
     const pages = renderPages(sampleTracks)
     const english = pages.find((p) => p.path === '/lofi-with-rain')!
     expect(english.lang).toBe('en')
-    expect(english.body).toContain('href="/en?channel=rain"')
+    expect(english.body).toContain('href="/en?channel=rain" rel="nofollow"')
+    expect(english.body).toContain('<a class="brand" href="/">sudo.fm</a>')
     expect(pages.find((p) => p.path === '/songs')!.body).toContain('href="/en?track=midnight-rain"')
     expect(english.body).toContain('<a href="/lofi-con-lluvia" hreflang="es" lang="es">Español</a>')
     expect(english.body).not.toContain('href="/canciones"')
 
     const spanish = pages.find((p) => p.path === '/lofi-con-lluvia')!
-    expect(spanish.body).toContain('href="/es?canal=rain"')
+    expect(spanish.body).toContain('href="/es?canal=rain" rel="nofollow"')
+    expect(spanish.body).toContain('<a class="brand" href="/es">sudo.fm</a>')
     expect(spanish.body).toContain('<a href="/lofi-with-rain" hreflang="en" lang="en">English</a>')
     expect(spanish.body).not.toContain('href="/songs"')
   })

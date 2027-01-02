@@ -38,9 +38,21 @@ export const mountStart = (radio: Radio, existing?: HTMLButtonElement | null) =>
 
   // The pointer is a lantern (light.ts), so the title casts its shadow to the other side. The styles say how far.
   const title = button.querySelector<HTMLElement>('.start-title')!
+  let shadowFrame = 0
+  let pendingX = 0
+  let pendingY = 0
   scope.on(button, 'pointermove', ({ clientX, clientY }) => {
-    title.style.setProperty('--shadow-x', (1 - (2 * clientX) / window.innerWidth).toFixed(3))
-    title.style.setProperty('--shadow-y', (1 - (2 * clientY) / window.innerHeight).toFixed(3))
+    pendingX = clientX
+    pendingY = clientY
+    if (shadowFrame !== 0) return
+    shadowFrame = requestAnimationFrame(() => {
+      shadowFrame = 0
+      title.style.setProperty('--shadow-x', (1 - (2 * pendingX) / window.innerWidth).toFixed(3))
+      title.style.setProperty('--shadow-y', (1 - (2 * pendingY) / window.innerHeight).toFixed(3))
+    })
+  })
+  scope.add(() => {
+    if (shadowFrame !== 0) cancelAnimationFrame(shadowFrame)
   })
 
   scope.watch(

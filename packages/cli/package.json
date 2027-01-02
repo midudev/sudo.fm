@@ -1,0 +1,33 @@
+{
+  "name": "sudo.fm",
+  "version": "0.1.0",
+  "description": "Listen to sudo.fm lofi focus radio straight from your terminal (npx sudo.fm)",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "bin": {
+    "sudo.fm": "bin/sudo-fm.mjs",
+    "sudo-fm": "bin/sudo-fm.mjs"
+  },
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "lofi",
+    "radio",
+    "cli",
+    "focus",
+    "terminal",
+    "music",
+    "coding"
+  ],
+  "homepage": "https://sudo.fm",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/midudev/sudo.fm.git",
+    "directory": "packages/cli"
+  }
+}

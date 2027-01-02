@@ -19,11 +19,14 @@
 
 ## Qué tiene
 
-- **485 canciones y 24 horas de música** instrumental, con cuatro canales: estudio, lluvia, noche y beats.
-- **46 escenas animadas** en pixel art, dibujadas por código en un `<canvas>`. Cambian en cada visita o las eliges tú.
-- **Sonidos de ambiente** para mezclar con la música: lluvia, tormenta, café, hoguera, tren y vinilo.
-- **Temporizador de enfoque** de 25 y 50 minutos.
-- **Modo CRT**, para verlo como en una tele antigua.
+- **485 canciones y 24 horas de música** instrumental, con cinco canales: estudio, lluvia, noche, beats y ambient — más filtro de **Favoritas** y modo **En directo** sincronizado para escuchar exactamente la misma canción a la vez.
+- **46 escenas animadas** en pixel art, dibujadas por código en un `<canvas>`. Elige una, sigue la hora del día, comparte tu atmósfera completa por enlace o guarda una postal en PNG.
+- **Sonidos de ambiente** para mezclar con la música: lluvia, tormenta, café, hoguera, tren, vinilo y ruido marrón.
+- **Temporizador Pomodoro** (25 / 50 / 5 min) con ciclos automáticos de descanso, cuenta atrás en la pestaña, pausa opcional al terminar y **salas de enfoque efímeras** (`/?room=<código>`) para sincronizar música y temporizador sin registro ni chat.
+- **Mini reproductor flotante** (Document Picture-in-Picture) y **modo CRT**, para verlo como en una tele antigua.
+- **Overlay para OBS (`/obs`) y widget embebible (`/embed`)** con créditos CC BY 4.0 para directos sin problemas de copyright.
+- **PWA instalable con reproducción offline** que guarda en caché tus canciones favoritas.
+- **Integraciones para devs:** CLI en terminal ([`packages/cli`](./packages/cli)), extensión para VS Code / Cursor ([`packages/vscode`](./packages/vscode)), extensión para Raycast ([`packages/raycast`](./packages/raycast)) y catálogo público en [`/catalog.json`](https://sudo.fm/catalog.json).
 - **En español y en inglés.** La web sigue el idioma de tu navegador, y puedes cambiarlo en la pantalla de inicio.
 - **Sin registro ni estadísticas de escucha.** Tus favoritas, el volumen y lo último que sonó se guardan solo en tu navegador.
 
@@ -42,7 +45,7 @@
 | <kbd>L</kbd> | Marcar como favorita |
 | <kbd>S</kbd> | Cambiar de escena |
 | <kbd>T</kbd> | Lista de canciones |
-| <kbd>R</kbd> <kbd>C</kbd> <kbd>F</kbd> <kbd>V</kbd> | Lluvia, café, hoguera y vinilo |
+| <kbd>R</kbd> <kbd>C</kbd> <kbd>F</kbd> <kbd>V</kbd> <kbd>B</kbd> | Lluvia, café, hoguera, vinilo y ruido marrón |
 | <kbd>E</kbd> | Modo CRT |
 
 ## Cómo está hecho
@@ -71,6 +74,7 @@ Cada push a `main` publica la web, siempre que pasen los tipos, el lint y los te
 
 ## Documentación
 
+- [Scene SDK](./docs/escenas.md) ([English](./docs/scenes.md)): crea y previsualiza nuevas escenas pixel art con `bun run scene:new` y `/dev/scenes`.
 - [Guía técnica](./docs/guia.md): desarrollo, [canciones](./docs/guia.md#añadir-canciones), [idiomas](./docs/guia.md#idiomas), [deploy](./docs/guia.md#deploy), [audio en R2](./docs/guia.md#audio-en-r2), reproductor y rendimiento.
 - [Flujo con Suno](./SUNO_WORKFLOW.md): de una idea a una canción en antena.
 

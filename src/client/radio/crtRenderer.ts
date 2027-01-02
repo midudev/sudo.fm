@@ -83,19 +83,14 @@ vec3 sampleCRT(vec2 uv) {
   return texture2D(u_tex, clamp(snapped, vec2(0.002), vec2(0.998))).rgb;
 }
 
-// Fast 9-tap phosphor halation bloom around bright emissive pixels
+// Fast 5-tap bilinear phosphor halation bloom (half the texture bandwidth of 9-tap via hardware linear filtering)
 vec3 sampleBloom(vec2 uv) {
-  vec2 stepPx = 1.6 / u_texRes;
-  vec3 sum = vec3(0.0);
-  sum += texture2D(u_tex, clamp(uv, 0.0, 1.0)).rgb * 0.24;
-  sum += texture2D(u_tex, clamp(uv + vec2( stepPx.x, 0.0), 0.0, 1.0)).rgb * 0.13;
-  sum += texture2D(u_tex, clamp(uv + vec2(-stepPx.x, 0.0), 0.0, 1.0)).rgb * 0.13;
-  sum += texture2D(u_tex, clamp(uv + vec2(0.0,  stepPx.y), 0.0, 1.0)).rgb * 0.13;
-  sum += texture2D(u_tex, clamp(uv + vec2(0.0, -stepPx.y), 0.0, 1.0)).rgb * 0.13;
-  sum += texture2D(u_tex, clamp(uv + vec2( stepPx.x,  stepPx.y), 0.0, 1.0)).rgb * 0.06;
-  sum += texture2D(u_tex, clamp(uv + vec2(-stepPx.x,  stepPx.y), 0.0, 1.0)).rgb * 0.06;
-  sum += texture2D(u_tex, clamp(uv + vec2( stepPx.x, -stepPx.y), 0.0, 1.0)).rgb * 0.06;
-  sum += texture2D(u_tex, clamp(uv + vec2(-stepPx.x, -stepPx.y), 0.0, 1.0)).rgb * 0.06;
+  vec2 stepPx = 1.45 / u_texRes;
+  vec3 sum = texture2D(u_tex, clamp(uv, 0.0, 1.0)).rgb * 0.32;
+  sum += texture2D(u_tex, clamp(uv + vec2( stepPx.x,  stepPx.y), 0.0, 1.0)).rgb * 0.17;
+  sum += texture2D(u_tex, clamp(uv + vec2(-stepPx.x,  stepPx.y), 0.0, 1.0)).rgb * 0.17;
+  sum += texture2D(u_tex, clamp(uv + vec2( stepPx.x, -stepPx.y), 0.0, 1.0)).rgb * 0.17;
+  sum += texture2D(u_tex, clamp(uv + vec2(-stepPx.x, -stepPx.y), 0.0, 1.0)).rgb * 0.17;
   // Emphasize bright warm lights (lamps, fire, moon, windows, sunset)
   float luma = dot(sum, vec3(0.299, 0.587, 0.114));
   return sum * smoothstep(0.26, 0.85, luma);
@@ -229,7 +224,7 @@ export interface CrtRenderer {
 }
 
 /** Creates a lightweight WebGL CRT renderer bound to `canvas`, or null if unsupported. */
-export const createCrtRenderer = (canvas: HTMLCanvasElement): CrtRenderer | null => {
+export const createCrtRenderer = (canvas: HTMLCanvasElement, onContextRestored?: () => void): CrtRenderer | null => {
   const gl = canvas.getContext('webgl', {
     alpha: false,
     antialias: false,
@@ -285,6 +280,15 @@ export const createCrtRenderer = (canvas: HTMLCanvasElement): CrtRenderer | null
   const spots = new Float32Array([-9, -9, 1, 1, -9, -9, 1, 1])
   gl.uniform4fv(focusLoc, spots)
 
+  const handleContextLost = (event: Event) => {
+    event.preventDefault()
+  }
+  const handleContextRestored = () => {
+    onContextRestored?.()
+  }
+  canvas.addEventListener('webglcontextlost', handleContextLost)
+  canvas.addEventListener('webglcontextrestored', handleContextRestored)
+
   let width = 1
   let height = 1
   let texW = 0
@@ -301,6 +305,7 @@ export const createCrtRenderer = (canvas: HTMLCanvasElement): CrtRenderer | null
     canvas.width = width
     canvas.height = height
     gl.viewport(0, 0, width, height)
+    gl.uniform2f(resLoc, width, height)
   }
 
   const render = (
@@ -318,10 +323,9 @@ export const createCrtRenderer = (canvas: HTMLCanvasElement): CrtRenderer | null
       texW = sourceWidth
       texH = sourceHeight
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, texW, texH, 0, gl.RGBA, gl.UNSIGNED_BYTE, source)
+      gl.uniform2f(texResLoc, texW, texH)
     }
 
-    gl.uniform2f(resLoc, width, height)
-    gl.uniform2f(texResLoc, texW, texH)
     gl.uniform1f(timeLoc, reducedMotion ? 0 : timeSec)
     gl.uniform1f(grainLoc, grain)
     gl.uniform1f(motionLoc, reducedMotion ? 0 : 1)
@@ -346,6 +350,8 @@ export const createCrtRenderer = (canvas: HTMLCanvasElement): CrtRenderer | null
   }
 
   const dispose = () => {
+    canvas.removeEventListener('webglcontextlost', handleContextLost)
+    canvas.removeEventListener('webglcontextrestored', handleContextRestored)
     gl.deleteTexture(texture)
     gl.deleteBuffer(buffer)
     gl.deleteProgram(program)

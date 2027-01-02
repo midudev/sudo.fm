@@ -45,7 +45,7 @@ const website = {
   '@type': 'WebSite',
   '@id': `${SITE_URL}/#website`,
   name: SITE_NAME,
-  alternateName: ['sudo fm', 'pixeltune'],
+  alternateName: ['sudo fm'],
   url: absolute('/'),
   inLanguage: LANGS,
 }
@@ -63,7 +63,7 @@ const breadcrumbs = (page: PageMeta, name: string) => ({
 export const homeJsonLd = (home: PageMeta) =>
   graph(website, {
     '@type': 'WebApplication',
-    '@id': `${SITE_URL}/#app`,
+    '@id': `${absolute(home.path)}#app`,
     name: SITE_NAME,
     url: absolute(home.path),
     description: home.description,
@@ -93,6 +93,7 @@ export const channelJsonLd = (page: ChannelPage, total: number, highlights: read
     url: absolute(page.path),
     image: absolute(page.image),
     inLanguage: page.lang,
+    isPartOf: { '@id': website['@id'] },
     numTracks: total,
     track: highlights.map(recording),
     potentialAction: { '@type': 'ListenAction', target: absolute(channelUrl(page.id, page.lang)) },
@@ -104,6 +105,7 @@ export const songsJsonLd = (page: SongsPage, total: number) =>
     name: page.heading,
     description: page.description,
     url: absolute(page.path),
+    image: absolute(page.image),
     inLanguage: page.lang,
     isPartOf: { '@id': website['@id'] },
     mainEntity: { '@type': 'MusicPlaylist', name: page.heading, numTracks: total },

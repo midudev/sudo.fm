@@ -17,9 +17,21 @@ export const PAGES_EN: PageTexts = {
       heading: 'Lofi for studying',
       lead: 'Calm music with no lyrics for reading, writing papers or getting ready for an exam. Press play and it keeps going for as long as you need.',
       features: [
-        { icon: 'keys', title: 'Soft piano and chillhop, no vocals' },
-        { icon: 'timer', title: '25 and 50 minute focus timer' },
-        { icon: 'cup', title: 'Rain, café or fire to cover the noise' },
+        {
+          icon: 'keys',
+          title: 'Soft piano and chillhop, no vocals',
+          detail: 'Steady instrumental beats at an easy tempo so you can read, take notes and memorize without lyrics pulling your attention.',
+        },
+        {
+          icon: 'timer',
+          title: '25 and 50 minute focus timer',
+          detail: 'Built-in Pomodoro timer with a soft chime at the end of each block while the radio keeps playing in the background.',
+        },
+        {
+          icon: 'cup',
+          title: 'Rain, café or fire to cover the noise',
+          detail: 'Layer real field recordings or warm brown noise over the music to mask chatter in libraries, dorms or shared rooms.',
+        },
       ],
     },
     beats: {
@@ -30,9 +42,21 @@ export const PAGES_EN: PageTexts = {
       heading: 'Lofi for coding',
       lead: 'Beats with a bit more rhythm for closing tasks, reviewing code or spending the afternoon between tests. No vocals, and nothing you need to touch.',
       features: [
-        { icon: 'pads', title: 'Boom bap and instrumental hip hop' },
-        { icon: 'keyboard', title: 'Everything from the keyboard' },
-        { icon: 'tab', title: 'In a tab, nothing to install' },
+        {
+          icon: 'pads',
+          title: 'Boom bap and instrumental hip hop',
+          detail: 'Crisp lofi grooves and subtle percussion that keep momentum up during long coding, debugging and refactoring sessions.',
+        },
+        {
+          icon: 'keyboard',
+          title: 'Everything from the keyboard',
+          detail: 'Pause with Space, skip tracks with arrow keys, adjust volume or switch scenes without leaving your editor workflow.',
+        },
+        {
+          icon: 'tab',
+          title: 'In a tab, nothing to install',
+          detail: 'Runs directly in your browser with no sign-up, no tracking cookies and no mid-session ads breaking your flow state.',
+        },
       ],
     },
     rain: {
@@ -43,9 +67,21 @@ export const PAGES_EN: PageTexts = {
       heading: 'Lofi with rain',
       lead: 'Soft piano and slow rhythms for a gray afternoon. The rain is up to you: from a few drops to a storm with thunder.',
       features: [
-        { icon: 'keys', title: 'Slow, nostalgic piano' },
-        { icon: 'storm', title: 'From a few drops to a storm' },
-        { icon: 'microphone', title: 'Real rain, not generated' },
+        {
+          icon: 'keys',
+          title: 'Slow, nostalgic piano',
+          detail: 'Mellow chords and rainy-day textures picked to blend naturally with steady rainfall without competing for the same frequencies.',
+        },
+        {
+          icon: 'storm',
+          title: 'From a few drops to a storm',
+          detail: 'Dial in light rain, distant thunder, fireplace crackle or a late train independently until the mix feels right.',
+        },
+        {
+          icon: 'microphone',
+          title: 'Real rain, not generated',
+          detail: 'Seamless loops crafted from authentic stereo field recordings rather than harsh synthesized white noise.',
+        },
       ],
     },
     night: {
@@ -56,9 +92,46 @@ export const PAGES_EN: PageTexts = {
       heading: 'Late night lofi',
       lead: 'Jazz hop and Rhodes pianos for when the house has gone quiet, whether you still have work to do or just want to slow down.',
       features: [
-        { icon: 'keys', title: 'Jazz hop and warm Rhodes' },
-        { icon: 'moon', title: 'A dark screen with no controls' },
-        { icon: 'vinyl', title: 'With vinyl crackle' },
+        {
+          icon: 'keys',
+          title: 'Jazz hop and warm Rhodes',
+          detail: 'Low-lit chords, brushed drums and electric piano lines curated for midnight work or unwinding after a long day.',
+        },
+        {
+          icon: 'moon',
+          title: 'A dark screen with no controls',
+          detail: 'Interface controls fade away after a few seconds of stillness, leaving only the pixel art scene and optional CRT glow.',
+        },
+        {
+          icon: 'vinyl',
+          title: 'With vinyl crackle',
+          detail: 'Add subtle analog warmth, dust crackle and gentle 33⅓ RPM pitch drift with a single key press.',
+        },
+      ],
+    },
+    ambient: {
+      title: 'Ambient lofi & soft piano for deep focus | sudo.fm',
+      description:
+        'Ambient lofi and soft piano for reading, writing and deep focus. Slow instrumental textures with no vocals, no ads and no sign-up.',
+      imageAlt: 'Someone waters the plants in an old greenhouse in the morning, in pixel art',
+      heading: 'Ambient piano lofi',
+      lead: 'Soft piano and slow ambient textures with almost no drums, made for reading, writing or thinking without hurry.',
+      features: [
+        {
+          icon: 'keys',
+          title: 'Soft piano and airy pads',
+          detail: 'Minimal, drum-free instrumental pieces that leave space to think while writing, reading or sketching ideas.',
+        },
+        {
+          icon: 'cup',
+          title: 'Pair with rain or brown noise',
+          detail: 'Combine gentle piano loops with rain, crackling fire or deep brown noise for a calm acoustic backdrop.',
+        },
+        {
+          icon: 'tab',
+          title: 'Zero vocals, zero ads',
+          detail: 'Continuous free streaming with smooth crossfades between tracks and offline caching for your favorite songs.',
+        },
       ],
     },
   },

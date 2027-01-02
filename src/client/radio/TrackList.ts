@@ -2,7 +2,7 @@ import { credits as artists } from 'virtual:catalog'
 import { AMBIENCE_CREDITS } from '../../shared/ambience.ts'
 import { localize } from '../../shared/i18n.ts'
 import type { PublicTrack } from '../../shared/types.ts'
-import { filterTracksByVibe, VIBES, type VibeId } from '../../shared/vibes.ts'
+import { filterTracksByVibe, VIBES, type ChannelFilter } from '../../shared/vibes.ts'
 import { createScope, el, setPresenceAttr } from '../lib/dom.ts'
 import { formatTime } from '../lib/format.ts'
 import { lang, t } from '../lib/i18n.ts'
@@ -13,7 +13,9 @@ import { heartIcon } from './icons.ts'
 interface Options {
   radio: Radio
   likes: Likes
-  onSelectVibe: (vibe: VibeId) => void
+  onSelectChannel: (channel: ChannelFilter) => void
+  onShareAtmosphere: () => void
+  onToggleLive: (live: boolean) => void
 }
 
 interface RowHandle {
@@ -35,31 +37,59 @@ const setRowLiked = (row: RowHandle, liked: boolean) => {
   }
 }
 
-export const createTrackList = ({ radio, likes, onSelectVibe }: Options) => {
+export const createTrackList = ({ radio, likes, onSelectChannel, onShareAtmosphere, onToggleLive }: Options) => {
   const scope = createScope()
   const rowsById = new Map<string, RowHandle>()
   let activeTrackId: string | undefined
 
-  const vibeButtons = VIBES.map((item) => ({
-    id: item.id,
-    button: el(
-      'button',
-      {
-        type: 'button',
-        className: 'choice',
-        title: item.description[lang],
-        onClick: () => onSelectVibe(item.id),
-      },
-      item.label[lang],
-    ),
-  }))
+  const channelButtons: { id: ChannelFilter; button: HTMLButtonElement }[] = [
+    ...VIBES.map((item) => ({
+      id: item.id as ChannelFilter,
+      button: el(
+        'button',
+        {
+          type: 'button',
+          className: 'choice',
+          title: item.description[lang],
+          onClick: () => onSelectChannel(item.id),
+        },
+        item.label[lang],
+      ),
+    })),
+    {
+      id: 'favorites',
+      button: el(
+        'button',
+        {
+          type: 'button',
+          className: 'choice',
+          onClick: () => onSelectChannel('favorites'),
+        },
+        t.favorites,
+      ),
+    },
+  ]
+
+  const favButton = channelButtons.find((item) => item.id === 'favorites')!.button
 
   const choices = el(
     'div',
     { className: 'choices', role: 'group', 'aria-label': t.channel },
-    ...vibeButtons.map((item) => item.button),
+    ...channelButtons.map((item) => item.button),
   )
 
+  const liveCheckbox = el('input', {
+    type: 'checkbox',
+    checked: radio.state.get().live,
+    onChange: () => onToggleLive(liveCheckbox.checked),
+  })
+  const liveControl = el(
+    'div',
+    { className: 'panel-actions live-bar' },
+    el('label', { className: 'check' }, liveCheckbox, t.liveBroadcast),
+  )
+
+  const emptyFavsEl = el('p', { className: 'panel-note favorites-empty' }, t.favoritesEmpty)
   const list = el('ul', { className: 'tracks' })
 
   const shareCurrent = async () => {
@@ -80,6 +110,15 @@ export const createTrackList = ({ radio, likes, onSelectVibe }: Options) => {
   }
 
   const shareButton = el('button', { type: 'button', className: 'text-btn', onClick: () => void shareCurrent() })
+  const atmosphereButton = el('button', { type: 'button', className: 'text-btn', onClick: onShareAtmosphere }, t.copyAtmosphere)
+
+  const shareActions = el(
+    'div',
+    { className: 'panel-share-links' },
+    atmosphereButton,
+    el('a', { className: 'text-btn', href: '/obs', target: '_blank', rel: 'noreferrer' }, t.obsOverlay),
+    el('a', { className: 'text-btn', href: '/embed', target: '_blank', rel: 'noreferrer' }, t.embedWidget),
+  )
 
   const creditsParagraph = el(
     'p',
@@ -109,13 +148,9 @@ export const createTrackList = ({ radio, likes, onSelectVibe }: Options) => {
     '.',
   )
 
-  const keysParagraph = el(
-    'p',
-    { className: 'panel-keys' },
-    t.keys,
-  )
+  const keysParagraph = el('p', { className: 'panel-keys' }, t.keys)
 
-  const footer = el('footer', { className: 'panel-note' }, creditsParagraph, keysParagraph)
+  const footer = el('footer', { className: 'panel-note' }, shareActions, creditsParagraph, keysParagraph)
 
   const buildRows = (tracks: readonly PublicTrack[]) => {
     rowsById.clear()
@@ -147,14 +182,32 @@ export const createTrackList = ({ radio, likes, onSelectVibe }: Options) => {
     list.replaceChildren(fragment)
   }
 
+  const refreshList = () => {
+    const channel = radio.state.get().channel
+    const likedMap = likes.store.get().liked
+    const favCount = Object.values(likedMap).filter(Boolean).length
+    favButton.textContent = favCount > 0 ? `${t.favorites} (${favCount})` : t.favorites
+
+    for (const item of channelButtons) {
+      item.button.setAttribute('aria-pressed', String(channel === item.id))
+    }
+
+    if (channel === 'favorites') {
+      const favTracks = radio.tracks.filter((track) => likedMap[track.id] === true)
+      emptyFavsEl.style.display = favTracks.length === 0 ? 'block' : 'none'
+      buildRows(favTracks)
+    } else {
+      emptyFavsEl.style.display = 'none'
+      buildRows(filterTracksByVibe(radio.tracks, channel))
+    }
+  }
+
+  scope.watch(radio.state, (s) => s.channel, refreshList)
   scope.watch(
     radio.state,
-    (s) => s.vibe,
-    (vibe) => {
-      for (const item of vibeButtons) {
-        item.button.setAttribute('aria-pressed', String(vibe === item.id))
-      }
-      buildRows(filterTracksByVibe(radio.tracks, vibe))
+    (s) => s.live,
+    (live) => {
+      liveCheckbox.checked = live
     },
   )
 
@@ -178,7 +231,7 @@ export const createTrackList = ({ radio, likes, onSelectVibe }: Options) => {
 
       if (current) {
         shareButton.textContent = t.copyLinkOf(current.title)
-        if (!shareButton.isConnected) footer.insertBefore(shareButton, creditsParagraph)
+        if (!shareButton.isConnected) footer.insertBefore(shareButton, shareActions)
       } else {
         shareButton.remove()
       }
@@ -189,11 +242,17 @@ export const createTrackList = ({ radio, likes, onSelectVibe }: Options) => {
     likes.store,
     (s) => s.liked,
     (likedMap) => {
+      if (radio.state.get().channel === 'favorites') {
+        refreshList()
+        return
+      }
+      const favCount = Object.values(likedMap).filter(Boolean).length
+      favButton.textContent = favCount > 0 ? `${t.favorites} (${favCount})` : t.favorites
       for (const [id, row] of rowsById) {
         setRowLiked(row, likedMap[id] === true)
       }
     },
   )
 
-  return { nodes: [choices, list, footer] as const, dispose: scope.dispose }
+  return { nodes: [choices, liveControl, emptyFavsEl, list, footer] as const, dispose: scope.dispose }
 }

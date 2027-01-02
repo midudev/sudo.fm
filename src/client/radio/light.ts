@@ -97,9 +97,24 @@ export const createLight = (startsWaiting: boolean) => {
     /** Leaves in the dark whatever the light does not reach. Free once everything is lit. */
     paint({ w, h, data }: Pixels) {
       if (lit) return
+      const reach = radius * radius
+      // When the lantern is off, every pixel sits in band 0: skip distance & dither math.
+      if (reach === 0) {
+        const brightness = BRIGHTNESS[0]!
+        const color = brightness * SATURATION[0]!
+        const greyScale = brightness - color
+        for (let i = 0; i < data.length; i++) {
+          const pixel = data[i]!
+          const r = pixel & 0xff
+          const g = (pixel >>> 8) & 0xff
+          const b = (pixel >>> 16) & 0xff
+          const grey = (r * 0.299 + g * 0.587 + b * 0.114) * greyScale
+          data[i] = (0xff000000 | ((b * color + grey) << 16) | ((g * color + grey) << 8) | (r * color + grey)) >>> 0
+        }
+        return
+      }
       const cx = x * w
       const cy = y * h
-      const reach = radius * radius
       for (let py = 0, i = 0; py < h; py++) {
         const dy = py + 0.5 - cy
         for (let px = 0; px < w; px++, i++) {

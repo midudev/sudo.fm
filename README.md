@@ -19,11 +19,14 @@
 
 ## What you get
 
-- **485 songs and 24 hours of instrumental music**, in four channels: study, rain, night and beats.
-- **46 animated scenes** in pixel art, drawn with code on a `<canvas>`. They change on every visit, or you pick one.
-- **Ambient sounds** to mix with the music: rain, storm, café, fire, train and vinyl.
-- **A focus timer** of 25 or 50 minutes.
-- **CRT mode**, to watch it like an old TV.
+- **485 songs and 24 hours of instrumental music**, in five channels: study, rain, night, beats and ambient — plus a **Favorites** filter and **Live sync** mode so everyone tuned in hears the exact same song at the exact same second.
+- **46 animated scenes** in pixel art, drawn with code on a `<canvas>`. Pick one, follow your local time of day, share your full atmosphere URL, or download a PNG postcard.
+- **Ambient sounds** to mix with the music: rain, storm, café, fire, train, vinyl and brown noise.
+- **Pomodoro focus timer** (25 / 50 / 5 min) with auto-cycle breaks, tab-title countdown, optional pause on finish, and **ephemeral Focus Rooms** (`/?room=<code>`) to sync music and timer with friends without sign-up or chat.
+- **Floating mini player** (Document Picture-in-Picture) and **CRT mode**, to watch it like an old TV.
+- **OBS overlay (`/obs`) and embed widget (`/embed`)** with explicit CC BY 4.0 attribution for DMCA-safe streams and sites.
+- **Installable PWA with offline playback** that caches your favorite songs.
+- **Developer integrations:** terminal CLI ([`packages/cli`](./packages/cli)), VS Code / Cursor extension ([`packages/vscode`](./packages/vscode)), Raycast extension ([`packages/raycast`](./packages/raycast)), and a public [`/catalog.json`](https://sudo.fm/catalog.json).
 - **English and Spanish.** The site follows the language of your browser, and you can switch it from the start screen.
 - **No sign-up and no listening stats.** Your favorites, the volume and the last song you played stay in your browser.
 
@@ -42,7 +45,7 @@
 | <kbd>L</kbd> | Save to favorites |
 | <kbd>S</kbd> | Change the scene |
 | <kbd>T</kbd> | List of songs |
-| <kbd>R</kbd> <kbd>C</kbd> <kbd>F</kbd> <kbd>V</kbd> | Rain, café, fire and vinyl |
+| <kbd>R</kbd> <kbd>C</kbd> <kbd>F</kbd> <kbd>V</kbd> <kbd>B</kbd> | Rain, café, fire, vinyl and brown noise |
 | <kbd>E</kbd> | CRT mode |
 
 ## How it is made
@@ -71,10 +74,9 @@ Every push to `main` publishes the site, as long as the types, the linter and th
 
 ## Documentation
 
-These documents are in Spanish.
-
-- [Technical guide](./docs/guia.md): development, [songs](./docs/guia.md#añadir-canciones), [languages](./docs/guia.md#idiomas), [deploys](./docs/guia.md#deploy), [audio on R2](./docs/guia.md#audio-en-r2), player and performance.
-- [Suno workflow](./SUNO_WORKFLOW.md): from an idea to a song on air.
+- [Scene SDK](./docs/scenes.md) ([Español](./docs/escenas.md)): create and preview new pixel-art scenes with `bun run scene:new` and `/dev/scenes`.
+- [Technical guide](./docs/guia.md) (Spanish): development, [songs](./docs/guia.md#añadir-canciones), [languages](./docs/guia.md#idiomas), [deploys](./docs/guia.md#deploy), [audio on R2](./docs/guia.md#audio-en-r2), player and performance.
+- [Suno workflow](./SUNO_WORKFLOW.md) (Spanish): from an idea to a song on air.
 
 ## Music, sounds and fonts
 

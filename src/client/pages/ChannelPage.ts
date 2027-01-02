@@ -21,13 +21,14 @@ export const renderChannelPage = ({ page, total, highlights }: Props): Html => {
     coverAlt: page.imageAlt,
     heading: page.heading,
     lead: page.lead,
-    action: { href: channelUrl(id, lang), label: labels.listenToChannel },
+    action: { href: channelUrl(id, lang), label: labels.listenToChannel, nofollow: true },
     children: html`
       ${page.features.map(
-        ({ icon, title }) => html`
+        ({ icon, title, detail }) => html`
           <section class="feature">
             ${renderPixelArt(icon)}
             <h2>${title}</h2>
+            <p>${detail}</p>
           </section>
         `,
       )}

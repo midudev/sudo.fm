@@ -7,7 +7,7 @@ import { SCENE_IDS, type SceneId } from '../../../shared/scenes.ts'
 import { loadScene } from './index.ts'
 import { createPixels, type Pixels } from './pixels.ts'
 
-const STOPS = 6
+const STOPS = 4
 /** One wide and one tall, because a scene adapts to the shape of the window. */
 const SHAPES = [
   [384, 240],

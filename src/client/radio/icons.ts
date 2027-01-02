@@ -7,6 +7,7 @@ import {
   MUTED_ICON,
   NEXT_ICON,
   PAUSE_ICON,
+  PIP_ICON,
   PLACE_ICON,
   PLAY_ICON,
   PREV_ICON,
@@ -44,3 +45,4 @@ export const listIcon = pixelIcon(LIST_ICON)
 export const placeIcon = pixelIcon(PLACE_ICON)
 export const soundsIcon = pixelIcon(SOUNDS_ICON)
 export const timerIcon = pixelIcon(TIMER_ICON)
+export const pipIcon = pixelIcon(PIP_ICON)

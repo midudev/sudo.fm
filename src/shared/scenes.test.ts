@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { pickNextVisitScene, recordManualScene } from './sceneBag.ts'
+import { RAIN_CHANCE } from './sceneIds.ts'
 import { nextScene, rollRain, SCENE_IDS, SCENES, soundsFor, type SceneId } from './scenes.ts'
 
 const seededRng = (seed: number) => {
@@ -80,5 +81,12 @@ describe('scenes', () => {
     expect(soundsFor('cafe', 0).cafe).toBeGreaterThan(0)
     expect(soundsFor('cafe', 1).rain).toBe(0.5)
     expect(soundsFor('cafe', 1).rain!).toBeGreaterThan(soundsFor('cafe', 0.3).rain!)
+  })
+
+  test('sceneIds and rain chances stay in sync with SCENES', () => {
+    expect([...SCENE_IDS]).toEqual(SCENES.map((s) => s.id))
+    for (const scene of SCENES) {
+      expect(RAIN_CHANCE[scene.id]).toBe(scene.rainChance)
+    }
   })
 })

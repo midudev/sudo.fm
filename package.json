@@ -28,7 +28,8 @@
     "tracks": "node scripts/tracks.ts",
     "suno": "node scripts/suno.ts",
     "suno:batch": "node scripts/suno.ts batch",
-    "suno:import": "node scripts/suno.ts import"
+    "suno:import": "node scripts/suno.ts import",
+    "scene:new": "node scripts/new-scene.ts"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.1",

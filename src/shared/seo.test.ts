@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { LANGS } from './i18n.ts'
-import { CHANNEL_PAGES, HOMES, INDEXED_PAGES } from './pages.ts'
-import { channelJsonLd, highlightTracks, homeJsonLd, isoDuration, renderHead, renderLlmsTxt, renderSitemap } from './seo.ts'
+import { CHANNEL_PAGES, HOMES, INDEXED_PAGES, SONGS_PAGES } from './pages.ts'
+import { channelJsonLd, highlightTracks, homeJsonLd, isoDuration, renderHead, renderLlmsTxt, renderSitemap, songsJsonLd } from './seo.ts'
 import { channelUrl, clearRadioParams, PAGE_LINKS, readChannel } from './site.ts'
 import type { PublicTrack } from './types.ts'
 import { VIBES } from './vibes.ts'
@@ -97,7 +97,18 @@ describe('renderHead', () => {
     const head = renderHead(page, channelJsonLd(page, 1, [track('x', { title: '</script><script>alert(1)' })]))
     expect(head.match(/<\/script>/g)).toHaveLength(1)
     const json = /<script type="application\/ld\+json">(.*)<\/script>/.exec(head)![1]!
-    expect(JSON.parse(json)['@graph'].at(-1).track[0]).toMatchObject({ name: '</script><script>alert(1)', duration: 'PT2M0S' })
+    const playlist = JSON.parse(json)['@graph'].at(-1)
+    expect(playlist.isPartOf).toEqual({ '@id': 'https://sudo.fm/#website' })
+    expect(playlist.track[0]).toMatchObject({ name: '</script><script>alert(1)', duration: 'PT2M0S' })
+  })
+
+  it('gives each home a distinct app id and includes image on songs json-ld', () => {
+    const enApp = (homeJsonLd(HOMES.en)['@graph'] as { '@id'?: string }[]).at(-1)!
+    const esApp = (homeJsonLd(HOMES.es)['@graph'] as { '@id'?: string }[]).at(-1)!
+    expect(enApp['@id']).toBe('https://sudo.fm/#app')
+    expect(esApp['@id']).toBe('https://sudo.fm/es#app')
+    const songs = (songsJsonLd(SONGS_PAGES.en, 10)['@graph'] as { image?: string }[]).at(-1)!
+    expect(songs.image).toBe('https://sudo.fm/og/songs-en.png')
   })
 })
 

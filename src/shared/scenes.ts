@@ -4,54 +4,14 @@
  */
 import type { AmbienceKey } from './ambience.ts'
 import type { Localized } from './i18n.ts'
+import { SCENE_IDS, rollRain, type SceneId } from './sceneIds.ts'
 
-export type SceneId =
-  | 'study'
-  | 'kitten'
-  | 'cafe'
-  | 'cowork'
-  | 'storm'
-  | 'cabin'
-  | 'train'
-  | 'terrace'
-  | 'desk'
-  | 'hearth'
-  | 'campfire'
-  | 'beach'
-  | 'sakura'
-  | 'aurora'
-  | 'ocean'
-  | 'balloons'
-  | 'moon'
-  | 'desert'
-  | 'ramen'
-  | 'onsen'
-  | 'road'
-  | 'metro'
-  | 'library'
-  | 'ship'
-  | 'airport'
-  | 'office'
-  | 'booth'
-  | 'aquarium'
-  | 'neon'
-  | 'jungle'
-  | 'servers'
-  | 'arcade'
-  | 'records'
-  | 'cinema'
-  | 'greenhouse'
-  | 'observatory'
-  | 'bakery'
-  | 'clocks'
-  | 'wizard'
-  | 'classroom'
-  | 'venice'
-  | 'tulips'
-  | 'lisbon'
-  | 'sailboat'
-  | 'savanna'
-  | 'penguins'
+export { SCENE_IDS, rollRain, type SceneId }
+
+export interface SceneAuthor {
+  name: string
+  url?: string
+}
 
 export interface SceneDefinition {
   id: SceneId
@@ -62,6 +22,8 @@ export interface SceneDefinition {
   ambiencePreset: Partial<Record<AmbienceKey, number>>
   /** How often it rains when this scene shows up. Without it, the scene has its own weather. */
   rainChance?: number
+  /** Optional contributor credit for community-authored pixel scenes. */
+  author?: SceneAuthor
 }
 
 export const SCENES: readonly SceneDefinition[] = [
@@ -505,7 +467,6 @@ export const SCENES: readonly SceneDefinition[] = [
   },
 ] as const
 
-export const SCENE_IDS: readonly SceneId[] = SCENES.map((s) => s.id)
 const SCENE_BY_ID = new Map<string, SceneDefinition>(SCENES.map((s) => [s.id, s]))
 
 export const getScene = (id: SceneId): SceneDefinition => SCENE_BY_ID.get(id) ?? SCENES[0]!
@@ -513,18 +474,6 @@ export const getScene = (id: SceneId): SceneDefinition => SCENE_BY_ID.get(id) ??
 export const nextScene = (current: SceneId): SceneId => {
   const idx = SCENES.findIndex((s) => s.id === current)
   return SCENES[(idx + 1) % SCENES.length]!.id
-}
-
-/**
- * Rain for one visit to a scene: 0 is dry, and up to 1 it goes from a drizzle
- * to a downpour. `last` is how it was the previous time, which makes the other
- * weather more likely.
- */
-export const rollRain = (id: SceneId, last?: number, random: () => number = Math.random): number => {
-  const usual = getScene(id).rainChance ?? 0
-  if (usual === 0) return 0
-  const chance = last === undefined ? usual : last > 0 ? usual * 0.35 : 1 - (1 - usual) * 0.5
-  return random() < chance ? 0.3 + random() * 0.7 : 0
 }
 
 /** The sounds of a scene, with rain only when it is raining there. */

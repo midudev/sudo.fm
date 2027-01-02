@@ -66,6 +66,18 @@ export const catalogPlugin = (): Plugin => {
         server.ws.send({ type: 'full-reload' })
       })
 
+      server.middlewares.use('/catalog.json', async (req, res, next) => {
+        if ((req.url ?? '') !== '' && (req.url ?? '') !== '/') return next()
+        try {
+          const tracks = (await readCatalog()).filter(isPlayable).map((track) => toPublicTrack(track, audioBase))
+          res.setHeader('Content-Type', 'application/json; charset=utf-8')
+          res.setHeader('Access-Control-Allow-Origin', '*')
+          res.end(JSON.stringify({ tracks, credits: artistCredits(tracks) }))
+        } catch (error) {
+          next(error)
+        }
+      })
+
       server.middlewares.use('/audio', async (req, res, next) => {
         const name = decodeURIComponent((req.url ?? '').split('?')[0]!.replace(/^\/+/, ''))
         if (!AUDIO_FILE_PATTERN.test(name)) return next()
@@ -102,6 +114,16 @@ export const catalogPlugin = (): Plugin => {
         res.setHeader('Content-Length', String(end - start + 1))
         if (req.method === 'HEAD') return res.end()
         createReadStream(file, { start, end }).pipe(res)
+      })
+    },
+
+    async generateBundle() {
+      if (this.environment.name !== 'client') return
+      const tracks = (await readCatalog()).filter(isPlayable).map((track) => toPublicTrack(track, audioBase))
+      this.emitFile({
+        type: 'asset',
+        fileName: 'catalog.json',
+        source: JSON.stringify({ tracks, credits: artistCredits(tracks) }),
       })
     },
 

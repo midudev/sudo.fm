@@ -2,14 +2,14 @@
  * Shuffle bag of scenes, on its own so the script inside the HTML can use it
  * without the definitions of every scene (see src/client/boot.ts).
  */
-import type { SceneId } from './scenes.ts'
+import type { SceneId } from './sceneIds.ts'
 
 /** Gradient stops of a scene for a wide window and for a tall one. */
 export type SceneGlow = [wide: string, tall: string]
 
-/** What the script inside the HTML knows about each scene. */
+/** What the script inside the HTML knows about each scene (chunk indices into BOOT_CHUNKS). */
 export interface BootScene {
-  files: string[]
+  files: number[]
   glow: SceneGlow
 }
 
@@ -101,6 +101,8 @@ export const sceneForVibe = (vibe: string | null): SceneId | null => {
       return 'storm'
     case 'night':
       return 'study'
+    case 'ambient':
+      return 'greenhouse'
     default:
       return null
   }

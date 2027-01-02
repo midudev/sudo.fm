@@ -102,6 +102,10 @@ export const bindShortcuts = (radio: Radio, likes: Likes, extra: ExtraActions): 
       case 'F':
         extra.ambience.toggle('fire')
         break
+      case 'b':
+      case 'B':
+        extra.ambience.toggle('brown')
+        break
       case 's':
       case 'S':
         extra.cycleScene()

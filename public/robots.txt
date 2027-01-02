@@ -1,5 +1,6 @@
 User-agent: *
-Disallow: /admin
 Disallow: /api/
+Disallow: /obs
+Disallow: /embed
 
 Sitemap: https://sudo.fm/sitemap.xml

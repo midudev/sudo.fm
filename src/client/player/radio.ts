@@ -6,10 +6,12 @@
  * It knows nothing about analytics: it emits lifecycle events that the
  * analytics module listens to.
  */
+import { computeLivePosition } from '../../shared/liveRadio.ts'
 import { pickNextTrack } from '../../shared/ranking.ts'
+import { clearAtmosphereParams, parseAtmosphereParams } from '../../shared/share.ts'
+import { trackUrl } from '../../shared/site.ts'
 import type { PublicTrack } from '../../shared/types.ts'
-import { clearRadioParams, readChannel, TRACK_PARAM, trackUrl } from '../../shared/site.ts'
-import { filterTracksByVibe, isVibeId, parseVibeId, trackMatchesVibe, type VibeId } from '../../shared/vibes.ts'
+import { filterTracksByVibe, parseVibeId, trackMatchesVibe, type ChannelFilter, type VibeId } from '../../shared/vibes.ts'
 import { volumeToGain } from '../../shared/volume.ts'
 import { t } from '../lib/i18n.ts'
 import { createEmitter, createStore } from '../lib/store.ts'
@@ -17,12 +19,14 @@ import { local } from '../lib/storage.ts'
 import { createDecks } from './decks.ts'
 
 export type PlayerStatus = 'paused' | 'loading' | 'playing'
-export type ChangeReason = 'init' | 'restore' | 'share' | 'next' | 'previous' | 'auto' | 'error' | 'pick'
+export type ChangeReason = 'init' | 'restore' | 'share' | 'next' | 'previous' | 'auto' | 'error' | 'pick' | 'live'
 
 export interface RadioState {
   ready: boolean
   track: PublicTrack | null
   vibe: VibeId
+  channel: ChannelFilter
+  live: boolean
   status: PlayerStatus
   buffering: boolean
   /** Playback has started at least once in this page. */
@@ -31,6 +35,11 @@ export interface RadioState {
   muted: boolean
   /** Short, discreet status message ("Signal lost. Tuning back in…"). */
   notice: string | null
+}
+
+export interface RadioOptions {
+  /** Returns the set of liked track ids for the local Favorites channel. */
+  getLikedIds?: () => Readonly<Record<string, boolean>>
 }
 
 export interface TimeState {
@@ -93,7 +102,7 @@ export const supportsVolumeControl = (): boolean => {
 
 export type Radio = ReturnType<typeof createRadio>
 
-export const createRadio = (tracks: readonly PublicTrack[]) => {
+export const createRadio = (tracks: readonly PublicTrack[], options: RadioOptions = {}) => {
   const byId = new Map(tracks.map((track) => [track.id, track]))
   const decks = createDecks({ createAudio: () => new Audio(), canFade: supportsVolumeControl() })
 
@@ -104,11 +113,16 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
   const initialMuted = local.get<boolean>('muted') === true
   decks.setOutput(volumeToGain(initialVolume), initialMuted)
   const initialVibe = parseVibeId(local.get<string>('vibe'))
+  const storedChannel = local.get<string>('channel')
+  const initialChannel: ChannelFilter = storedChannel === 'favorites' ? 'favorites' : initialVibe
+  const initialLive = local.get<boolean>('live') === true && initialChannel !== 'favorites'
 
   const state = createStore<RadioState>({
     ready: false,
     track: null,
     vibe: initialVibe,
+    channel: initialChannel,
+    live: initialLive,
     status: 'paused',
     buffering: false,
     started: false,
@@ -147,7 +161,23 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
 
   // ─── Selection ────────────────────────────────────────────────────────────
 
-  const activePool = () => filterTracksByVibe(tracks, state.get().vibe)
+  const activePool = () => {
+    const { channel, vibe } = state.get()
+    if (channel === 'favorites') {
+      const liked = options.getLikedIds?.() ?? {}
+      const favs = tracks.filter((track) => liked[track.id] === true)
+      if (favs.length > 0) return favs
+    }
+    return filterTracksByVibe(tracks, vibe)
+  }
+
+  const trackMatchesChannel = (track: PublicTrack, channel: ChannelFilter): boolean => {
+    if (channel === 'favorites') {
+      const liked = options.getLikedIds?.() ?? {}
+      return liked[track.id] === true
+    }
+    return trackMatchesVibe(track, channel)
+  }
 
   const localPick = (): string | null =>
     pickNextTrack(
@@ -265,15 +295,47 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     setTrack(target, 'pick', { play: true })
   }
 
-  const setVibe = (nextVibe: VibeId) => {
-    if (state.get().vibe === nextVibe) return
-    local.set('vibe', nextVibe)
-    state.set({ vibe: nextVibe })
+  const tuneLive = (play: boolean, reason: ChangeReason = 'live') => {
+    const livePos = computeLivePosition(tracks, state.get().vibe, Date.now())
+    if (!livePos) return false
+    setTrack(livePos.track, reason, { play, position: livePos.offset })
+    return true
+  }
+
+  const setLive = (enabled: boolean, silent = false) => {
+    if (state.get().live === enabled) return
+    if (enabled && state.get().channel === 'favorites') {
+      state.set({ channel: state.get().vibe })
+      local.set('channel', state.get().vibe)
+    }
+    local.set('live', enabled)
+    state.set({ live: enabled })
+    if (!silent) notify(enabled ? t.liveOn : t.liveOff, 2400)
+    if (enabled) {
+      const wasPlaying = state.get().status !== 'paused'
+      tuneLive(wasPlaying)
+    }
+  }
+
+  const setChannel = (nextChannel: ChannelFilter) => {
+    if (state.get().channel === nextChannel) return
+    local.set('channel', nextChannel)
+    if (nextChannel === 'favorites') {
+      state.set({ channel: 'favorites', live: false })
+      local.set('live', false)
+    } else {
+      local.set('vibe', nextChannel)
+      state.set({ channel: nextChannel, vibe: nextChannel })
+    }
     forward.length = 0
     prefetched = null
     const cur = current()
     const wasPlaying = state.get().status !== 'paused'
-    if (cur && !trackMatchesVibe(cur, nextVibe)) {
+    if (state.get().live && nextChannel !== 'favorites') {
+      tuneLive(wasPlaying)
+      return
+    }
+    if (cur && !trackMatchesChannel(cur, nextChannel)) {
       const id = localPick()
       if (id && id !== cur.id) {
         back.push(cur.id)
@@ -285,7 +347,10 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     refreshUpcoming()
   }
 
+  const setVibe = (nextVibe: VibeId) => setChannel(nextVibe)
+
   const next = (reason: 'next' | 'auto' | 'error' = 'next', play = true) => {
+    if (reason === 'auto' && state.get().live && tuneLive(play, 'auto')) return
     const track = current()
     const id = popPlayable(forward) ?? peekNext() ?? localPick()
     if (!id) {
@@ -445,38 +510,57 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
 
   // ─── Initial track ────────────────────────────────────────────────────────
 
-  /** Picks the first track: shared link > recent session > ranking. Never autoplays. */
+  /** Picks the first track: shared link > live broadcast > recent session > ranking. Never autoplays. */
   const init = async () => {
     if (state.get().ready || tracks.length === 0) {
       state.set({ ready: true })
       return
     }
     const url = new URL(window.location.href)
-    const shared = url.searchParams.get(TRACK_PARAM)
-    const channel = readChannel(url.searchParams)
-    if (shared !== null || channel !== null) {
-      clearRadioParams(url.searchParams)
+    const parsed = parseAtmosphereParams(url.searchParams)
+    const hadParams =
+      parsed.track !== undefined ||
+      parsed.vibe !== undefined ||
+      parsed.scene !== undefined ||
+      parsed.crt !== undefined ||
+      parsed.live !== undefined ||
+      Object.keys(parsed.ambience).length > 0
+    if (hadParams) {
+      clearAtmosphereParams(url.searchParams)
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
     }
 
-    if (isVibeId(channel)) {
-      local.set('vibe', channel)
-      state.set({ vibe: channel })
+    if (parsed.vibe) {
+      local.set('vibe', parsed.vibe)
+      local.set('channel', parsed.vibe)
+      state.set({ vibe: parsed.vibe, channel: parsed.vibe })
+    }
+    if (parsed.live || parsed.room) {
+      state.set({ live: true, channel: state.get().vibe })
     }
 
-    const sharedTrack = shared ? byId.get(shared) : undefined
+    const sharedTrack = parsed.track ? byId.get(parsed.track) : undefined
     const last = local.get<LastListen>('last')
     const lastTrack = last ? byId.get(last.id) : undefined
 
     if (sharedTrack) {
+      state.set({ live: false })
       setTrack(sharedTrack, 'share', { play: false })
-    } else if (lastTrack && last && trackMatchesVibe(lastTrack, state.get().vibe) && Date.now() - last.at < RESTORE_WINDOW_MS && last.position < lastTrack.duration - 20) {
+    } else if (state.get().live && tuneLive(false, 'live')) {
+      // Tuned to live broadcast.
+    } else if (
+      lastTrack &&
+      last &&
+      trackMatchesChannel(lastTrack, state.get().channel) &&
+      Date.now() - last.at < RESTORE_WINDOW_MS &&
+      last.position < lastTrack.duration - 20
+    ) {
       setTrack(lastTrack, 'restore', { play: false, position: last.position })
     } else {
       const id = localPick()
       if (id) setTrack(byId.get(id)!, 'init', { play: false })
     }
-    if (shared && !sharedTrack) notify(t.trackUnavailable, 6000)
+    if (parsed.track && !sharedTrack) notify(t.trackUnavailable, 6000)
     state.set({ ready: true })
     const track = current()
     if (track) preconnect(track.src)
@@ -497,6 +581,9 @@ export const createRadio = (tracks: readonly PublicTrack[]) => {
     previous,
     playTrack,
     setVibe,
+    setChannel,
+    setLive,
+    tuneLive,
     seek,
     setVolume,
     nudgeVolume,

@@ -14,8 +14,7 @@
  *
  * A new scene is laid over the old one and both stay alive while they blend.
  */
-import { getScene, type SceneId } from '../../shared/scenes.ts'
-import { lang } from '../lib/lang.ts'
+import type { SceneId } from '../../shared/sceneIds.ts'
 import { COUNTER_FONT, createCaption, LOGO_FONT, paintCaption, type Caption, type Font } from './captions.ts'
 import { createCrtRenderer, type CrtRenderer } from './crtRenderer.ts'
 import { createLight } from './light.ts'
@@ -40,6 +39,10 @@ interface Sign {
   caption: Caption
   level: number
   shown: boolean
+  /** Cached pixel coordinates, recomputed only on layout changes instead of every frame. */
+  x: number
+  y: number
+  dirty: boolean
 }
 
 export interface StageWeather extends Weather {
@@ -53,8 +56,16 @@ export interface StageOptions {
   crt: boolean
 }
 
+export interface StageFrame {
+  readonly width: number
+  readonly height: number
+  readonly bytes: Uint8Array
+}
+
 export interface Stage {
   show: (scene: SceneId) => void
+  /** Updates the accessible description of the canvas once scene metadata is loaded. */
+  setLabel: (label: string) => void
   /** Changes the weather of the scene that stays: the one leaving keeps its own. */
   setWeather: (weather: StageWeather) => void
   setCrt: (crt: boolean) => void
@@ -66,6 +77,10 @@ export interface Stage {
   setSign: (id: SignId, element: HTMLElement, text: string | null) => void
   /** Nobody is touching anything: the captions step back. */
   setQuiet: (quiet: boolean) => void
+  /** Returns a copy of the latest pixel buffer (used by postcards and mini-player). */
+  snapshot: () => StageFrame | null
+  /** Subscribes to rendered pixel frames (for live PiP mirroring). */
+  onFrame: (listener: (frame: StageFrame) => void) => () => void
 }
 
 const ART_SIZE = 240
@@ -108,10 +123,16 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
   let presentedAt = 0
   let nap: ReturnType<typeof setTimeout> | undefined
   let quiet = false
+  let ariaLabel = ''
+  let hostWidth = 1
+  let hostHeight = 1
   const signs = new Map<SignId, Sign>()
+  const frameListeners = new Set<(frame: StageFrame) => void>()
   const light = createLight(host.hasAttribute('data-waiting'))
 
-  const describe = () => canvas.setAttribute('aria-label', getScene(wanted).subtitle[lang])
+  const describe = () => {
+    if (ariaLabel) canvas.setAttribute('aria-label', ariaLabel)
+  }
 
   /** A canvas keeps its first context type forever, hence one element per mode. */
   const openCanvas = () => {
@@ -123,7 +144,13 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
     }
     renderer?.dispose()
     open('scene-canvas scene-canvas-crt')
-    renderer = crt ? createCrtRenderer(canvas) : null
+    renderer = crt
+      ? createCrtRenderer(canvas, () => {
+          if (!crt) return
+          openCanvas()
+          resize()
+        })
+      : null
     if (!renderer) open('scene-canvas')
     // The shader reads the pixels straight from memory; without it they go to a plain canvas.
     ctx = renderer ? null : canvas.getContext('2d')
@@ -138,21 +165,22 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
 
   /** From a point of the window to the picture behind it, from 0 to 1. */
   const locate = (clientX: number, clientY: number) => {
-    const x = clientX / host.clientWidth
-    const y = clientY / host.clientHeight
+    const x = clientX / hostWidth
+    const y = clientY / hostHeight
     return renderer ? renderer.locate(x, y) : { x, y }
   }
 
   /** The element is as big as the caption that the picture draws behind it. */
-  const fitSign = ({ element, caption }: Sign) => {
+  const fitSign = (sign: Sign) => {
+    sign.dirty = true
     if (!out) return
-    element.style.width = `${(caption.width / out.w) * host.clientWidth}px`
-    element.style.height = `${(caption.height / out.h) * host.clientHeight}px`
+    sign.element.style.width = `${(sign.caption.width / out.w) * hostWidth}px`
+    sign.element.style.height = `${(sign.caption.height / out.h) * hostHeight}px`
   }
 
   /**
-   * Over the dark: the channel is on the air before the lights are. The page
-   * decides where, and it is asked every time because its margins also move.
+   * Over the dark: the channel is on the air before the lights are. Positions
+   * are measured once per layout change so animation frames never force reflow.
    */
   const drawSigns = (picture: Pixels, elapsed: number) => {
     const beat = still ? 1 : LAMP_LOW + (1 - LAMP_LOW) * (0.5 + 0.5 * Math.cos((paintedAt / LAMP_MS) * 2 * Math.PI))
@@ -162,12 +190,15 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
       sign.level = goal > sign.level ? Math.min(goal, sign.level + elapsed / SIGN_IN_MS) : Math.max(goal, sign.level - elapsed / SIGN_OUT_MS)
       if (sign.level === 0) continue
       const { width, height } = sign.caption
-      const rect = sign.element.getBoundingClientRect()
-      const corner = locate(rect[side], rect.top)
-      const x = Math.round(corner.x * picture.w) - (side === 'right' ? width : 0)
-      const y = Math.round(corner.y * picture.h)
-      paintCaption(picture, sign.caption, x, y, sign.level * strength, beat)
-      renderer?.focus(spot, (x + width / 2) / picture.w, (y + height / 2) / picture.h, width / picture.w, (height * 2) / picture.h)
+      if (sign.dirty) {
+        const rect = sign.element.getBoundingClientRect()
+        const corner = locate(rect[side], rect.top)
+        sign.x = Math.round(corner.x * picture.w) - (side === 'right' ? width : 0)
+        sign.y = Math.round(corner.y * picture.h)
+        sign.dirty = false
+        renderer?.focus(spot, (sign.x + width / 2) / picture.w, (sign.y + height / 2) / picture.h, width / picture.w, (height * 2) / picture.h)
+      }
+      paintCaption(picture, sign.caption, sign.x, sign.y, sign.level * strength, beat)
     }
   }
 
@@ -192,6 +223,10 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
     presentedAt = now
     if (image) ctx?.putImageData(image, 0, 0)
     renderer?.render(bytes, out.w, out.h, paintedAt / 1000, current.grain, still)
+    if (frameListeners.size > 0) {
+      const frame: StageFrame = { width: out.w, height: out.h, bytes }
+      for (const listener of frameListeners) listener(frame)
+    }
     // It joins the page with its first picture: an empty WebGL canvas is black.
     if (!canvas.isConnected) host.replaceChildren(canvas)
   }
@@ -255,9 +290,13 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
 
   const resize = () => {
     const dpr = window.devicePixelRatio || 1
-    const width = host.clientWidth * dpr
-    const height = host.clientHeight * dpr
+    const cssWidth = host.clientWidth
+    const cssHeight = host.clientHeight
+    const width = cssWidth * dpr
+    const height = cssHeight * dpr
     if (width === 0 || height === 0) return
+    hostWidth = cssWidth
+    hostHeight = cssHeight
     const unit = Math.max(1, Math.round(Math.min(width, height) / ART_SIZE))
     const w = Math.ceil(width / unit)
     const h = Math.ceil(height / unit)
@@ -271,7 +310,7 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
         return factory ? [createLayer(id, factory, next, since, weather)] : []
       })
     }
-    if (renderer) renderer.resize(host.clientWidth, host.clientHeight)
+    if (renderer) renderer.resize(cssWidth, cssHeight)
     else {
       if (!image) {
         image = new ImageData(new Uint8ClampedArray(out.data.buffer as ArrayBuffer), w, h)
@@ -297,8 +336,11 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
   return {
     show: (scene) => {
       wanted = scene
-      describe()
       showWanted()
+    },
+    setLabel: (label) => {
+      ariaLabel = label
+      describe()
     },
     setWeather: (weather) => {
       current = weather
@@ -335,6 +377,9 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
         caption: known?.text === said ? known.caption : createCaption(said, SIGNS[id].font),
         level: known?.level ?? 0,
         shown: text !== null,
+        x: known?.x ?? 0,
+        y: known?.y ?? 0,
+        dirty: true,
       }
       signs.set(id, sign)
       fitSign(sign)
@@ -343,6 +388,17 @@ export const createStage = (host: HTMLElement, options: StageOptions): Stage => 
     setQuiet: (next) => {
       quiet = next
       if (still) redraw()
+    },
+    snapshot: () => {
+      if (!out || bytes.length === 0) return null
+      return { width: out.w, height: out.h, bytes: new Uint8Array(bytes) }
+    },
+    onFrame: (listener) => {
+      frameListeners.add(listener)
+      if (out && bytes.length > 0) listener({ width: out.w, height: out.h, bytes })
+      return () => {
+        frameListeners.delete(listener)
+      }
     },
   }
 }

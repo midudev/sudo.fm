@@ -21,7 +21,7 @@ export const renderSongsPage = (page: Page, tracks: readonly PublicTrack[]): Htm
     coverAlt: page.imageAlt,
     heading: page.heading,
     lead: labels.songsLead(tracks.length),
-    action: { href: channelUrl('all', lang), label: labels.listenToRadio },
+    action: { href: channelUrl('all', lang), label: labels.listenToRadio, nofollow: true },
     children: html`
       ${artists.map(({ name, url }) => {
         const songs = tracks.filter((track) => track.artist === name)

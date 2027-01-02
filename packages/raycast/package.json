@@ -1,0 +1,48 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "sudo-fm",
+  "title": "sudo.fm",
+  "description": "Launch sudo.fm lofi channels, live broadcasts, focus atmospheres, and OBS overlays from Raycast.",
+  "icon": "icon.png",
+  "author": "midudev",
+  "categories": [
+    "Media",
+    "Productivity"
+  ],
+  "license": "AGPL-3.0-only",
+  "commands": [
+    {
+      "name": "play-radio",
+      "title": "Play Radio & Search Tracks",
+      "description": "Browse sudo.fm channels and 485+ lofi tracks",
+      "mode": "view"
+    },
+    {
+      "name": "focus-session",
+      "title": "Start Focus Atmosphere",
+      "description": "Launch sudo.fm with your preferred channel, scene, rain, and live sync",
+      "mode": "view"
+    },
+    {
+      "name": "obs-overlay",
+      "title": "Copy OBS Overlay URL",
+      "description": "Generate a DMCA-safe CC BY 4.0 Browser Source URL for OBS",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0",
+    "@raycast/utils": "^1.19.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint"
+  }
+}

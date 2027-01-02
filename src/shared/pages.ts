@@ -24,8 +24,8 @@ export type FeatureIcon = 'keys' | 'timer' | 'cup' | 'pads' | 'keyboard' | 'tab'
 interface ChannelText extends MetaText {
   heading: string
   lead: string
-  /** A drawing and a few words that make sense on their own. */
-  features: readonly { icon: FeatureIcon; title: string }[]
+  /** A drawing, short title and brief detail for readers and search engines. */
+  features: readonly { icon: FeatureIcon; title: string; detail: string }[]
 }
 
 /** Everything to translate for the pages that are only HTML. */

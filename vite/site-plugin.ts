@@ -25,6 +25,8 @@ import type { BootScene, GlowModule } from '../src/shared/sceneBag.ts'
 import { HOME_PATHS, PAGE_LINKS } from '../src/shared/site.ts'
 
 const PAGES_CSS = '/src/client/styles/pages.css'
+/** Covers up to this size are inlined as data URIs; larger covers use a high-priority preload so HTML stays fast and covers stay cacheable. */
+const MAX_INLINE_COVER_BYTES = 12 * 1024
 /** The rest of the app, loaded by the entry point. */
 const APP_MODULE = '/src/client/app.ts'
 /** Goes inside the HTML: see the file. */
@@ -37,6 +39,21 @@ const MANIFESTS: Record<Lang, string> = { en: '/manifest.webmanifest', es: '/man
 const replaceOnce = (html: string, target: string | RegExp, replacement: string): string => {
   if (typeof target === 'string' ? !html.includes(target) : !target.test(html)) throw new Error(`index.html: could not find ${target}`)
   return html.replace(target, () => replacement)
+}
+
+/** Replaces every occurrence and fails if none matched. */
+const replaceAllStrict = (text: string, target: string, replacement: string): string => {
+  if (!text.includes(target)) throw new Error(`_headers: could not find ${target}`)
+  return text.replaceAll(target, replacement)
+}
+
+/** Renders a lightweight OBS overlay or embeddable widget shell from the base radio HTML. */
+const renderModePage = (baseHtml: string, mode: 'obs' | 'embed', title: string): string => {
+  const withMode = replaceOnce(baseHtml, '<html lang="en">', `<html lang="en" data-mode="${mode}">`)
+  const withMeta = replaceOnce(withMode, SEO_COMMENT, `<title>${title}</title>\n    <meta name="robots" content="noindex" />`)
+  return mode === 'obs'
+    ? withMeta.replace('<div id="scene" class="scene" data-waiting></div>', '')
+    : withMeta.replace('<div id="scene" class="scene" data-waiting></div>', '<div id="scene" class="scene"></div>')
 }
 
 /** `index.html` is written in the default language. */
@@ -88,10 +105,14 @@ export const sitePlugin = (): Plugin => {
   }
   const loadRenderer = () => load<PageRenderer>('src/client/pages/render.ts')
 
-  /** The cover is the biggest thing on the page: inside the HTML, it shows up with the text instead of one request later. */
-  const inlineCover = async (page: StaticPage): Promise<StaticPage> => {
-    const image = await readFile(path.join(config.publicDir, page.cover), 'base64')
-    return { ...page, body: replaceOnce(page.body, `src="${page.cover}"`, `src="data:image/webp;base64,${image}"`) }
+  /** Small covers ride inside the HTML; larger covers preload with high priority so `<h1>` parses in the first packet and `/covers/*` stays cached. */
+  const prepareCover = async (page: StaticPage): Promise<StaticPage> => {
+    const raw = await readFile(path.join(config.publicDir, page.cover))
+    if (raw.byteLength <= MAX_INLINE_COVER_BYTES) {
+      return { ...page, body: replaceOnce(page.body, `src="${page.cover}"`, `src="data:image/webp;base64,${raw.toString('base64')}"`) }
+    }
+    const preload = `<link rel="preload" href="${page.cover}" as="image" type="image/webp" fetchpriority="high" />`
+    return { ...page, head: `${page.head}\n    ${preload}` }
   }
 
   const inlineStyles = (asset: Rolldown.OutputAsset): string => {
@@ -109,19 +130,37 @@ export const sitePlugin = (): Plugin => {
   }
 
   const inlineBootScript = async (chunks: Rolldown.OutputChunk[], app: Rolldown.OutputChunk, isLinked: (file: string) => boolean): Promise<string> => {
+    const chunkTable: string[] = []
+    const chunkIndex = new Map<string, number>()
+    const intern = (name: string): number => {
+      const existing = chunkIndex.get(name)
+      if (existing !== undefined) return existing
+      const next = chunkTable.length
+      chunkTable.push(name)
+      chunkIndex.set(name, next)
+      return next
+    }
     const missingFiles = (chunk: Rolldown.OutputChunk) =>
-      [...withImports(chunks, chunk.fileName)].filter((file) => !isLinked(file)).map((file) => path.basename(file))
+      [...withImports(chunks, chunk.fileName)].filter((file) => !isLinked(file)).map((file) => intern(path.basename(file)))
     const { glows } = await load<GlowModule>('src/client/radio/scenes/glow.ts')
     const scenes = glows.map(([id, glow]): [string, BootScene] => {
       const chunk = chunks.find((c) => c.facadeModuleId?.endsWith(`/radio/scenes/${id}.ts`))
       if (!chunk) throw new Error(`The scene "${id}" has no file of its own in the client build`)
       return [id, { files: missingFiles(chunk), glow }]
     })
+    const appFiles = missingFiles(app)
+    const audioBase = process.env.AUDIO_BASE_URL ?? ''
+    const audioOrigin = /^https?:\/\//.test(audioBase) ? new URL(audioBase).origin : ''
     const result = (await build({
       root: config.root,
       configFile: false,
       logLevel: 'error',
-      define: { BOOT_SCENES: JSON.stringify(Object.fromEntries(scenes)), BOOT_APP_FILES: JSON.stringify(missingFiles(app)) },
+      define: {
+        BOOT_CHUNKS: JSON.stringify(chunkTable),
+        BOOT_SCENES: JSON.stringify(Object.fromEntries(scenes)),
+        BOOT_APP_FILES: JSON.stringify(appFiles),
+        BOOT_AUDIO_ORIGIN: JSON.stringify(audioOrigin),
+      },
       build: {
         write: false,
         target: config.build.target,
@@ -147,6 +186,27 @@ export const sitePlugin = (): Plugin => {
         pathname === '/' ? pickLang({ cookie: headers.cookie, acceptLanguage: headers['accept-language'] }) : LANGS.find((lang) => HOME_PATHS[lang] === pathname)
       server.middlewares.use(async (req, res, next) => {
         const pathname = (req.url ?? '').split('?')[0]!
+        if (pathname === '/obs' || pathname === '/embed' || pathname === '/dev/scenes') {
+          try {
+            const raw = await readFile(path.join(config.root, 'index.html'), 'utf8')
+            const html =
+              pathname === '/obs'
+                ? renderModePage(raw, 'obs', 'OBS Overlay | sudo.fm')
+                : pathname === '/embed'
+                  ? renderModePage(raw, 'embed', 'sudo.fm')
+                  : replaceOnce(
+                      replaceOnce(raw, '<html lang="en">', '<html lang="en" data-mode="dev-scenes">'),
+                      SEO_COMMENT,
+                      '<title>Scene Sandbox | sudo.fm</title>',
+                    )
+            res.setHeader('Content-Type', 'text/html; charset=utf-8')
+            res.end(await server.transformIndexHtml(req.url!, html))
+            return
+          } catch (error) {
+            next(error)
+            return
+          }
+        }
         const lang = homeLang(pathname, req.headers)
         if (!lang && !paths.has(pathname)) return next()
         try {
@@ -179,15 +239,16 @@ export const sitePlugin = (): Plugin => {
         if (index?.type !== 'asset') this.error('index.html is missing from the client build')
         let html = String(index.source)
 
-        // ── Styles: inside each page, so nothing blocks the first paint ──
+        // ── Styles: critical CSS inside each page, deferred app CSS stays cached in /assets/ ──
         const sheets = Object.values(bundle).filter((file) => file.type === 'asset' && file.fileName.endsWith('.css')) as Rolldown.OutputAsset[]
         const link = /<link rel="stylesheet"[^>]*href="\/([^"]+\.css)"[^>]*>/.exec(html)
         const homeSheet = sheets.find((sheet) => sheet.fileName === link?.[1])
-        const pagesSheet = sheets.find((sheet) => sheet !== homeSheet)
-        if (!link || !homeSheet || !pagesSheet || sheets.length !== 2) this.error(`expected one stylesheet for the radio and one for the pages, got ${sheets.length}`)
+        const pagesSheet = sheets.find((sheet) => sheet !== homeSheet && /(?:^|\/)pages-[^/]+\.css$/.test(sheet.fileName))
+        if (!link || !homeSheet || !pagesSheet) this.error(`expected critical radio and pages stylesheets, got ${sheets.map((s) => s.fileName).join(', ')}`)
         html = replaceOnce(html, link[0], inlineStyles(homeSheet))
         const pageStyles = inlineStyles(pagesSheet)
-        for (const sheet of sheets) delete bundle[sheet.fileName]
+        delete bundle[homeSheet.fileName]
+        delete bundle[pagesSheet.fileName]
 
         // ── Scripts: the app is a dynamic import, so the browser would find out about it late ──
         const chunks = Object.values(bundle).filter((file) => file.type === 'chunk')
@@ -198,6 +259,7 @@ export const sitePlugin = (): Plugin => {
         const app = chunks.find((chunk) => chunk.facadeModuleId?.endsWith(APP_MODULE))
         if (!app) this.error(`${APP_MODULE} is missing from the client build`)
         const isLinked = (file: string) => html.includes(`/${file}"`)
+        const baseWithoutBoot = html
         html = replaceOnce(html, '</head>', `  ${await inlineBootScript(chunks, app, isLinked)}\n  </head>`)
 
         // ── Pages ──
@@ -211,8 +273,10 @@ export const sitePlugin = (): Plugin => {
         }
         index.source = renderHome(DEFAULT_LANG)
         for (const lang of LANGS) this.emitFile({ type: 'asset', fileName: `${HOME_PATHS[lang].slice(1)}.html`, source: renderHome(lang) })
+        this.emitFile({ type: 'asset', fileName: 'obs.html', source: renderModePage(baseWithoutBoot, 'obs', 'OBS Overlay | sudo.fm') })
+        this.emitFile({ type: 'asset', fileName: 'embed.html', source: renderModePage(html, 'embed', 'sudo.fm') })
         for (const page of renderPages(tracks)) {
-          this.emitFile({ type: 'asset', fileName: `${page.path.slice(1)}.html`, source: pageHtml(await inlineCover(page), pageStyles) })
+          this.emitFile({ type: 'asset', fileName: `${page.path.slice(1)}.html`, source: pageHtml(await prepareCover(page), pageStyles) })
         }
 
         const lastModified = catalog.map((track) => track.approvedAt ?? track.createdAt).sort().at(-1) ?? new Date().toISOString()
@@ -225,8 +289,8 @@ export const sitePlugin = (): Plugin => {
       if (this.environment.name !== 'client') return
       const file = path.join(options.dir ?? config.build.outDir, '_headers')
       const headers = await readFile(file, 'utf8')
-      const withStyles = replaceOnce(headers, "style-src 'self'", `style-src 'self' ${[...styleHashes].join(' ')}`)
-      await writeFile(file, replaceOnce(withStyles, "script-src 'self'", `script-src 'self' ${[...scriptHashes].join(' ')}`))
+      const withStyles = replaceAllStrict(headers, "style-src 'self'", `style-src 'self' ${[...styleHashes].join(' ')}`)
+      await writeFile(file, replaceAllStrict(withStyles, "script-src 'self'", `script-src 'self' ${[...scriptHashes].join(' ')}`))
     },
   }
 }

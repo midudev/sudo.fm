@@ -1,7 +1,10 @@
 import type { Localized } from './i18n.ts'
 import type { PublicTrack, Track } from './types.ts'
 
-export type VibeId = 'all' | 'study' | 'rain' | 'night' | 'beats'
+export type VibeId = 'all' | 'study' | 'rain' | 'night' | 'beats' | 'ambient'
+
+/** Client-side channel filter: any public channel or the listener's local favorites. */
+export type ChannelFilter = VibeId | 'favorites'
 
 export interface VibeDefinition {
   id: VibeId
@@ -55,6 +58,15 @@ export const VIBES: readonly VibeDefinition[] = [
       es: 'Groove lo-fi y boom-bap ligero para avanzar con ritmo',
     },
     tags: ['boom-bap', 'hip-hop', 'bossa', 'groove', 'upbeat'],
+  },
+  {
+    id: 'ambient',
+    label: { en: 'Ambient', es: 'Ambient' },
+    description: {
+      en: 'Slow ambient textures and soft piano for reading and deep focus',
+      es: 'Texturas ambient lentas y piano suave para leer y pensar a fondo',
+    },
+    tags: ['ambient', 'piano', 'downtempo', 'dreamy'],
   },
 ] as const
 

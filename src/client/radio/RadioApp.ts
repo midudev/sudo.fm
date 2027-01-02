@@ -1,22 +1,30 @@
-import { AMBIENCE_KEYS } from '../../shared/ambience.ts'
-import { parseLang } from '../../shared/i18n.ts'
+import { AMBIENCE_KEYS, type AmbienceKey } from '../../shared/ambience.ts'
+import { DEFAULT_LANG, parseLang } from '../../shared/i18n.ts'
 import { formatOnlineCount, spokenOnlineCount } from '../../shared/presence.ts'
+import { generateRoomId } from '../../shared/room.ts'
 import { sceneForVibe } from '../../shared/sceneBag.ts'
 import { getScene, nextScene, soundsFor, type SceneId } from '../../shared/scenes.ts'
-import type { VibeId } from '../../shared/vibes.ts'
+import { buildAtmosphereUrl, ROOM_PARAM } from '../../shared/share.ts'
+import { HOME_PATHS } from '../../shared/site.ts'
+import { sceneForBreak, sceneForHour } from '../../shared/timeScene.ts'
+import type { ChannelFilter } from '../../shared/vibes.ts'
 import { createScope, el, setTip, type Child, type Cleanup } from '../lib/dom.ts'
 import { formatTime } from '../lib/format.ts'
 import { lang, rememberLang, t } from '../lib/i18n.ts'
 import { local } from '../lib/storage.ts'
 import type { Likes } from '../likes.ts'
 import type { Ambience } from '../player/ambience.ts'
+import { connectMediaSession } from '../player/mediaSession.ts'
 import type { Radio } from '../player/radio.ts'
 import type { Presence } from '../presence.ts'
 import { createFocusTimer, createFocusTimerView } from './FocusTimer.ts'
-import { listIcon, placeIcon, soundsIcon, timerIcon } from './icons.ts'
+import { listIcon, pipIcon, placeIcon, soundsIcon, timerIcon } from './icons.ts'
 import { createPanel, type PanelHandle, type PanelId } from './Panel.ts'
+import { createPipController, supportsDocumentPip } from './pip.ts'
 import { createPlayer } from './Player.ts'
+import { exportPostcard } from './postcard.ts'
 import { createQuiet } from './quiet.ts'
+import { createRoomClient } from './roomClient.ts'
 import { createScenePicker } from './ScenePicker.ts'
 import { bindShortcuts } from './shortcuts.ts'
 import { createSoundMixer } from './SoundMixer.ts'
@@ -35,13 +43,19 @@ export interface RadioAppOptions {
   stage: Stage
   initialScene: SceneId
   initialRain: number
+  /** Ambient levels parsed from a shared atmosphere link. */
+  initialAmbience?: Partial<Record<AmbienceKey, number>>
+  /** Ephemeral Focus Room code parsed from `?room=`. */
+  initialRoom?: string | null
   /** Somebody asked for music before the app was here. */
   playOnMount: boolean
 }
 
 const SCENE_SOUNDS_STORAGE = 'sceneSounds'
+const FOLLOW_TIME_STORAGE = 'followTime'
 /** As long as the picture takes to change. */
 const SCENE_SOUNDS_FADE_S = 2
+const TIME_CHECK_MS = 60_000
 
 const PANEL_LABELS: Record<PanelId, string> = {
   music: t.tracksAndChannels,
@@ -77,7 +91,18 @@ const createToolButton = ({ label, shortcut, onClick, content }: ToolOptions): H
 
 export const mountRadioApp = (
   root: HTMLElement,
-  { radio, likes, ambience, presence, stage, initialScene, initialRain, playOnMount }: RadioAppOptions,
+  {
+    radio,
+    likes,
+    ambience,
+    presence,
+    stage,
+    initialScene,
+    initialRain,
+    initialAmbience = {},
+    initialRoom = null,
+    playOnMount,
+  }: RadioAppOptions,
 ): Cleanup => {
   const scope = createScope()
   const empty = radio.tracks.length === 0
@@ -86,6 +111,10 @@ export const mountRadioApp = (
   let cleared = false
   let crt = isCrtOn()
   let sceneSounds = local.get<boolean>(SCENE_SOUNDS_STORAGE) ?? false
+  let followTime = local.get<boolean>(FOLLOW_TIME_STORAGE) ?? false
+  let sceneBeforeBreak: SceneId | null = null
+  let pendingSharedAmbience: Partial<Record<AmbienceKey, number>> | null =
+    Object.keys(initialAmbience).length > 0 ? initialAmbience : null
   let panelId: PanelId | null = null
   let panelHandle: PanelHandle | null = null
   let activeScenePicker: ReturnType<typeof createScenePicker> | null = null
@@ -107,7 +136,7 @@ export const mountRadioApp = (
     start = mountStart(radio, viewport.querySelector<HTMLButtonElement>(':scope > .start'))
   } else {
     start = mountStart(radio)
-    stageEl = el('div', { className: 'stage' }, el('a', { className: 'brand', href: '/' }, 'sudo.fm'))
+    stageEl = el('div', { className: 'stage' }, el('a', { className: 'brand', href: lang === DEFAULT_LANG ? '/' : HOME_PATHS[lang] }, 'sudo.fm'))
     hud = el('div', { className: 'hud' }, stageEl)
     viewport = el('div', { className: 'viewport' }, start.element, hud)
     root.replaceChildren(viewport)
@@ -130,33 +159,87 @@ export const mountRadioApp = (
 
   const onlineEl = el('p', { className: 'online', 'aria-hidden': true })
   stageEl.appendChild(onlineEl)
-  scope.watch(
-    presence.state,
-    (s) => s.count,
-    (count) => {
-      const visible = count !== null && count > 0
-      const text = visible ? formatOnlineCount(count, lang) : null
-      // The scene draws it. The dot is its lamp.
-      stage.setSign('online', onlineEl, text && `• ${text}`)
-      if (visible) {
-        onlineEl.removeAttribute('aria-hidden')
-        onlineEl.setAttribute('aria-label', spokenOnlineCount(count, lang))
-        onlineEl.textContent = text
-      } else {
-        onlineEl.setAttribute('aria-hidden', 'true')
-        onlineEl.removeAttribute('aria-label')
-      }
-    },
-  )
+
+  const room = createRoomClient()
+  scope.add(room.dispose)
+
+  const syncOnlineSign = () => {
+    const roomState = room.state.get()
+    if (roomState.room) {
+      const text = `${roomState.room} · ${Math.max(1, roomState.count)}`
+      stage.setSign('online', onlineEl, `• ${text}`)
+      onlineEl.removeAttribute('aria-hidden')
+      onlineEl.setAttribute('aria-label', t.roomMembers(Math.max(1, roomState.count)))
+      onlineEl.textContent = text
+      return
+    }
+    const count = presence.state.get().count
+    const visible = count !== null && count > 0
+    const text = visible ? formatOnlineCount(count, lang) : null
+    // The scene draws it. The dot is its lamp.
+    stage.setSign('online', onlineEl, text && `• ${text}`)
+    if (visible) {
+      onlineEl.removeAttribute('aria-hidden')
+      onlineEl.setAttribute('aria-label', spokenOnlineCount(count, lang))
+      onlineEl.textContent = text
+    } else {
+      onlineEl.setAttribute('aria-hidden', 'true')
+      onlineEl.removeAttribute('aria-label')
+    }
+  }
+  scope.add(presence.state.subscribe(syncOnlineSign))
+  scope.add(room.state.subscribe(syncOnlineSign))
+  syncOnlineSign()
 
   const srHeading = el('h1', { className: 'sr-only' }, `sudo.fm · ${t.tagline}`)
   const offAir = el('p', { className: 'now-title' }, t.offAir)
 
-  const timer = createFocusTimer(() => {
-    ambience.playChime()
-    radio.notify(t.sessionDone, 6000)
-  })
+  const selectScene = (next: SceneId, { manual = true } = {}) => {
+    if (next === visit.scene) return
+    visit = { scene: next, rain: resolveSceneRain(next) }
+    cleared = false
+    if (manual) rememberScene(next)
+    stage.show(next)
+    stage.setLabel(getScene(next).subtitle[lang])
+    syncWeather()
+    activeScenePicker?.setScene(next)
+    applySceneSoundsIfActive()
+  }
+
+  let syncingFromRoom = false
+
+  const timer = createFocusTimer(
+    ({ completedFocus, nextPhase, pauseOnEnd }) => {
+      ambience.playChime()
+      if (pauseOnEnd) radio.pause()
+      radio.notify(completedFocus ? t.sessionDone : t.breakDone, 6000)
+
+      // Shift gently to a cozy break scene during breaks when time-of-day mode is on.
+      if (followTime) {
+        if (nextPhase === 'break') {
+          sceneBeforeBreak = visit.scene
+          selectScene(sceneForBreak(visit.scene, Date.now()), { manual: false })
+        } else if (sceneBeforeBreak) {
+          const restore = sceneBeforeBreak
+          sceneBeforeBreak = null
+          selectScene(restore, { manual: false })
+        }
+      }
+    },
+    (roomTimer) => {
+      if (!syncingFromRoom && room.state.get().room) {
+        room.sendTimer(roomTimer)
+      }
+    },
+  )
   scope.add(timer.dispose)
+
+  if (radio.tracks.length > 0) {
+    scope.add(connectMediaSession(radio, timer))
+  }
+
+  const pip = supportsDocumentPip() ? createPipController({ radio, likes, stage, timer }) : null
+  if (pip) scope.add(pip.dispose)
 
   const quiet = createQuiet((isQuiet) => {
     viewport.toggleAttribute('data-quiet', isQuiet)
@@ -186,6 +269,31 @@ export const mountRadioApp = (
     onClick: () => togglePanel('focus'),
     content: timerIcon(),
   })
+  const pipTool = pip
+    ? el(
+        'button',
+        {
+          type: 'button',
+          className: 'icon-btn tool',
+          'aria-label': t.pipMode,
+          'aria-pressed': false,
+          onClick: () => pip.toggle(),
+        },
+        pipIcon(),
+      )
+    : null
+  if (pipTool && pip) {
+    setTip(pipTool, t.pipOn)
+    scope.watch(
+      pip.state,
+      (s) => s.open,
+      (open) => {
+        pipTool.setAttribute('aria-pressed', String(open))
+        setTip(pipTool, open ? t.pipOff : t.pipOn)
+      },
+    )
+  }
+
   const crtTool = el(
     'button',
     {
@@ -236,7 +344,9 @@ export const mountRadioApp = (
   const getExtraTools = () => {
     const tools: HTMLElement[] = [musicTool, sceneTool]
     if (ambience.state.get().supported) tools.push(soundsTool)
-    tools.push(focusTool, crtTool)
+    tools.push(focusTool)
+    if (pipTool) tools.push(pipTool)
+    tools.push(crtTool)
     return tools
   }
 
@@ -279,21 +389,101 @@ export const mountRadioApp = (
   }
 
   // ── Actions ──
-  const selectScene = (next: SceneId) => {
-    if (next === visit.scene) return
-    visit = { scene: next, rain: resolveSceneRain(next) }
-    cleared = false
-    rememberScene(next)
-    stage.show(next)
-    syncWeather()
-    activeScenePicker?.setScene(next)
-    applySceneSoundsIfActive()
+  const copyText = async (text: string, notice: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      radio.notify(notice)
+    } catch {
+      radio.notify(text, 6000)
+    }
   }
 
-  const selectVibe = (vibe: VibeId) => {
-    radio.setVibe(vibe)
-    const matched = sceneForVibe(vibe)
-    if (matched) selectScene(matched)
+  const shareAtmosphere = () => {
+    const radioState = radio.state.get()
+    const levels = ambience.state.get()
+    const ambienceMix: Partial<Record<AmbienceKey, number>> = {}
+    for (const key of AMBIENCE_KEYS) {
+      if (levels[key] > 0) ambienceMix[key] = levels[key]
+    }
+    const relative = buildAtmosphereUrl({
+      track: radioState.live ? null : radioState.track?.id,
+      vibe: radioState.vibe,
+      scene: visit.scene,
+      crt,
+      live: radioState.live,
+      room: room.state.get().room,
+      ambience: ambienceMix,
+    })
+    const url = `${window.location.origin}${relative}`
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      void navigator.share({ title: 'sudo.fm', url }).catch(() => {})
+      return
+    }
+    void copyText(url, t.atmosphereCopied)
+  }
+
+  const savePostcard = () => {
+    const frame = stage.snapshot()
+    if (!frame) return
+    const track = radio.state.get().track
+    void exportPostcard({
+      frame,
+      sceneId: visit.scene,
+      sceneLabel: getScene(visit.scene).label[lang],
+      trackTitle: track?.title,
+      trackArtist: track?.artist,
+    }).then((ok) => {
+      if (ok) radio.notify(t.postcardSaved)
+    })
+  }
+
+  const setRoomQueryParam = (roomId: string | null) => {
+    const url = new URL(window.location.href)
+    if (roomId) url.searchParams.set(ROOM_PARAM, roomId)
+    else url.searchParams.delete(ROOM_PARAM)
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+  }
+
+  const joinFocusRoom = (roomId: string, notifyUser = true) => {
+    setRoomQueryParam(roomId)
+    radio.setLive(true, true)
+    room.join(roomId)
+    if (notifyUser) radio.notify(t.roomJoined(roomId))
+  }
+
+  const createFocusRoom = () => {
+    const code = generateRoomId()
+    joinFocusRoom(code, false)
+    const invite = `${window.location.origin}/?${ROOM_PARAM}=${code}`
+    void copyText(invite, t.roomLinkCopied)
+  }
+
+  const copyFocusRoomLink = () => {
+    const code = room.state.get().room
+    if (!code) return
+    const invite = `${window.location.origin}/?${ROOM_PARAM}=${code}`
+    void copyText(invite, t.roomLinkCopied)
+  }
+
+  const leaveFocusRoom = () => {
+    room.leave()
+    setRoomQueryParam(null)
+    radio.notify(t.roomLeft)
+  }
+
+  const selectChannel = (channel: ChannelFilter) => {
+    radio.setChannel(channel)
+    if (channel !== 'favorites') {
+      const matched = sceneForVibe(channel)
+      if (matched) selectScene(matched)
+      if (!syncingFromRoom && room.state.get().room) {
+        room.sendVibe(channel)
+      }
+    }
+  }
+
+  const toggleLive = (live: boolean) => {
+    radio.setLive(live)
   }
 
   const followScene = (follow: boolean) => {
@@ -302,6 +492,20 @@ export const mountRadioApp = (
     activeSoundMixer?.setFollowScene(follow)
     if (follow) ambience.applyPreset(soundsFor(visit.scene, cleared ? 0 : visit.rain))
     else ambience.muteAll()
+  }
+
+  const applyTimeScene = () => {
+    if (!followTime) return
+    if (timer.state.get().phase === 'break' && timer.state.get().running) return
+    const next = sceneForHour(new Date().getHours(), visit.scene, new Date().getDate())
+    if (next !== visit.scene) selectScene(next, { manual: false })
+  }
+
+  const setFollowTime = (follow: boolean) => {
+    local.set(FOLLOW_TIME_STORAGE, follow)
+    followTime = follow
+    activeScenePicker?.setFollowTime(follow)
+    if (follow) applyTimeScene()
   }
 
   const toggleCrt = () => {
@@ -337,10 +541,23 @@ export const mountRadioApp = (
     activeSoundMixer = null
 
     if (id === 'music') {
-      const view = createTrackList({ radio, likes, onSelectVibe: selectVibe })
+      const view = createTrackList({
+        radio,
+        likes,
+        onSelectChannel: selectChannel,
+        onShareAtmosphere: shareAtmosphere,
+        onToggleLive: toggleLive,
+      })
       panelHandle.setContent(label, view.nodes, view.dispose)
     } else if (id === 'scene') {
-      const view = createScenePicker({ scene: visit.scene, onSelect: selectScene })
+      const view = createScenePicker({
+        scene: visit.scene,
+        followTime,
+        onSelect: (next) => selectScene(next, { manual: true }),
+        onFollowTime: setFollowTime,
+        onShareAtmosphere: shareAtmosphere,
+        onSavePostcard: savePostcard,
+      })
       activeScenePicker = view
       panelHandle.setContent(label, [view.element], view.dispose)
     } else if (id === 'sounds') {
@@ -348,7 +565,13 @@ export const mountRadioApp = (
       activeSoundMixer = view
       panelHandle.setContent(label, view.nodes, view.dispose)
     } else {
-      const view = createFocusTimerView(timer)
+      const view = createFocusTimerView({
+        timer,
+        room,
+        onCreateRoom: createFocusRoom,
+        onCopyRoomLink: copyFocusRoomLink,
+        onLeaveRoom: leaveFocusRoom,
+      })
       panelHandle.setContent(label, [view.element], view.dispose)
     }
 
@@ -369,6 +592,28 @@ export const mountRadioApp = (
   // ── Reactive wiring ──
   syncCrt()
   stage.show(visit.scene)
+  stage.setLabel(getScene(visit.scene).subtitle[lang])
+
+  // Time-of-day automatic scene clock.
+  const timeInterval = window.setInterval(applyTimeScene, TIME_CHECK_MS)
+  scope.add(() => window.clearInterval(timeInterval))
+  if (followTime) applyTimeScene()
+
+  // Sync Focus Room remote snapshots (channel + Pomodoro timer).
+  scope.add(
+    room.on('snapshot', (snap) => {
+      syncingFromRoom = true
+      try {
+        if (radio.state.get().vibe !== snap.vibe) {
+          radio.setChannel(snap.vibe)
+        }
+        timer.applyRoomTimer(snap.timer)
+      } finally {
+        syncingFromRoom = false
+      }
+    }),
+  )
+  if (initialRoom) joinFocusRoom(initialRoom, false)
 
   // Switching off the sound of the rain also stops the rain you see.
   let previousRain = ambience.state.get().rain
@@ -413,8 +658,12 @@ export const mountRadioApp = (
   scope.watch(
     timer.state,
     (s) => s,
-    ({ running, remaining }) => {
-      const label = running ? t.focusLeft(formatTime(remaining)) : t.focus
+    ({ phase, running, remaining }) => {
+      const label = running
+        ? phase === 'break'
+          ? t.breakLeft(formatTime(remaining))
+          : t.focusLeft(formatTime(remaining))
+        : t.focus
       focusTool.setAttribute('aria-label', label)
       setTip(focusTool, label)
       if (running) {
@@ -435,7 +684,15 @@ export const mountRadioApp = (
     (s) => s.started,
     (started) => {
       syncWaitingAndBottom()
-      if (started) applySceneSoundsIfActive()
+      if (started) {
+        if (pendingSharedAmbience) {
+          const mix = pendingSharedAmbience
+          pendingSharedAmbience = null
+          ambience.applyPreset(mix, SCENE_SOUNDS_FADE_S)
+        } else {
+          applySceneSoundsIfActive()
+        }
+      }
     },
   )
   scope.watch(radio.state, (s) => s.status === 'playing', syncQuiet)
@@ -452,7 +709,7 @@ export const mountRadioApp = (
       toggleCrt,
       cycleScene: () => {
         const next = nextScene(visit.scene)
-        selectScene(next)
+        selectScene(next, { manual: true })
         radio.notify(getScene(next).label[lang], 1800)
       },
       toggleTracks: () => togglePanel('music'),
