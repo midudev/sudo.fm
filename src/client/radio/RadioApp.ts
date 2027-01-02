@@ -1,6 +1,6 @@
 import { AMBIENCE_KEYS, type AmbienceKey } from '../../shared/ambience.ts'
-import { DEFAULT_LANG, parseLang } from '../../shared/i18n.ts'
-import { formatOnlineCount, spokenOnlineCount } from '../../shared/presence.ts'
+import { DEFAULT_LANG, LOCALES, parseLang } from '../../shared/i18n.ts'
+import { formatOnlineCount } from '../../shared/presence.ts'
 import { generateRoomId } from '../../shared/room.ts'
 import { sceneForVibe } from '../../shared/sceneBag.ts'
 import { getScene, nextScene, soundsFor, type SceneId } from '../../shared/scenes.ts'
@@ -184,7 +184,7 @@ export const mountRadioApp = (
     stage.setSign('online', onlineEl, text && `• ${text}`)
     if (visible) {
       onlineEl.removeAttribute('aria-hidden')
-      onlineEl.setAttribute('aria-label', spokenOnlineCount(count, lang))
+      onlineEl.setAttribute('aria-label', t.visitorsOnline(count, count.toLocaleString(LOCALES[lang])))
       onlineEl.textContent = text
     } else {
       onlineEl.setAttribute('aria-hidden', 'true')
